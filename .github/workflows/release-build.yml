@@ -11,7 +11,11 @@ on:
         required: true
         default: false
       release_version:
-        description: Release version, for example 1.23.12
+        description: Release version, for example 1.23.13
+        type: string
+        required: false
+      release_notes:
+        description: Full Markdown changelog with a changes table and verification section (required when publishing)
         type: string
         required: false
 
@@ -92,9 +96,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
+          if [ -z "$RELEASE_NOTES" ]; then
+            echo "release_notes is required when publishing. Include a changes table and verification section." >&2
+            exit 2
+          fi
           TAG="STABLE-${RELEASE_VERSION}"
           gh release create "$TAG" "target/PermissionsEx-${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
             --title "PermissionsEx ${RELEASE_VERSION}" \
-            --notes "Stable build with HaswellCore/LWC compatibility updates, timed-group parsing, SQLite migration and YAML-save fixes, synchronized permission caches, context-aware permissions for file and SQL backends, immutable subject snapshots, permission diagnostics, Java 7-compatible async APIs, fluent subject queries, and backend factories."
+            --notes "$RELEASE_NOTES"
