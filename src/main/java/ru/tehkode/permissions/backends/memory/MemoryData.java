@@ -1,6 +1,5 @@
 package ru.tehkode.permissions.backends.memory;
 
-import com.google.common.collect.Sets;
 import ru.tehkode.permissions.PermissionsGroupData;
 import ru.tehkode.permissions.PermissionsUserData;
 
@@ -63,7 +62,9 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 
 	@Override
 	public Set<String> getWorlds() {
-		return Sets.union(worldsOptions.keySet(), worldPrefix.keySet());
+		Set<String> worlds = new java.util.HashSet<>(worldsOptions.keySet());
+		worlds.addAll(worldPrefix.keySet());
+		return Collections.unmodifiableSet(worlds);
 	}
 
 	@Override

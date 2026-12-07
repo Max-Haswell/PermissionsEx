@@ -18,7 +18,6 @@
  */
 package ru.tehkode.permissions.backends.sql;
 
-import com.google.common.collect.ImmutableSet;
 import org.apache.commons.dbcp.BasicDataSource;
 import org.bukkit.configuration.ConfigurationSection;
 import ru.tehkode.permissions.PermissionManager;
@@ -32,9 +31,13 @@ import ru.tehkode.permissions.backends.caching.CachingUserData;
 import ru.tehkode.permissions.exceptions.PermissionBackendException;
 import ru.tehkode.utils.StringUtils;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -54,7 +57,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public class SQLBackend extends PermissionBackend {
 	protected Map<String, List<String>> worldInheritanceCache = new HashMap<>();
-	private final AtomicReference<ImmutableSet<String>> userNamesCache = new AtomicReference<>(), groupNamesCache = new AtomicReference<>();
+	private final AtomicReference<Set<String>> userNamesCache = new AtomicReference<>(), groupNamesCache = new AtomicReference<>();
 	private Map<String, Object> tableNames;
 	private SQLQueryCache queryCache;
 	private static final SQLQueryCache DEFAULT_QUERY_CACHE;
@@ -69,10 +72,11 @@ public class SQLBackend extends PermissionBackend {
 
 	private BasicDataSource ds;
 	protected final String dbDriver;
+	private final String dbUri;
 
 	public SQLBackend(PermissionManager manager, final ConfigurationSection config) throws PermissionBackendException {
 		super(manager, config);
-		final String dbUri = getConfig().getString("uri", "");
+		dbUri = getConfig().getString("uri", "");
 		final String dbUser = getConfig().getString("user", "");
 		final String dbPassword = getConfig().getString("password", "");
 
@@ -126,7 +130,9 @@ public class SQLBackend extends PermissionBackend {
 				// Change encoding for all columns to utf8mb4
 				// Change collation for all columns to utf8mb4_general_ci
 				try (SQLConnection conn = getSQL()) {
-					conn.prep("ALTER TABLE `{permissions}` DROP KEY `unique`, MODIFY COLUMN `permission` TEXT NOT NULL").execute();
+					if (!"sqlite".equalsIgnoreCase(dbDriver)) {
+						conn.prep("ALTER TABLE `{permissions}` DROP KEY `unique`, MODIFY COLUMN `permission` TEXT NOT NULL").execute();
+					}
 				} catch (SQLException | IOException e) {
 					throw new PermissionBackendException(e);
 				}
@@ -144,8 +150,11 @@ public class SQLBackend extends PermissionBackend {
 					}
 					updateStmt.executeBatch();
 
-					// Update tables
-					conn.prep("ALTER TABLE `{permissions_entity}` DROP COLUMN `default`").execute();
+					// SQLite 3.7 (the bundled legacy line) cannot drop a column. The
+					// migrated option is authoritative; keeping the unused legacy column is safe.
+					if (!"sqlite".equalsIgnoreCase(dbDriver)) {
+						conn.prep("ALTER TABLE `{permissions_entity}` DROP COLUMN `default`").execute();
+					}
 				} catch (SQLException | IOException e) {
 					throw new PermissionBackendException(e);
 				}
@@ -173,15 +182,17 @@ public class SQLBackend extends PermissionBackend {
 					}
 					updateStmt.executeBatch();
 
-					// Data type corrections
+					// SQLite cannot perform these MySQL-specific DROP KEY / DROP COLUMN
+					// operations on the supported legacy SQLite versions. The old columns
+					// and indexes are harmless after their values have been migrated above.
+					if (!"sqlite".equalsIgnoreCase(dbDriver)) {
+						conn.prep("ALTER TABLE `{permissions_entity}` DROP KEY `name`").execute();
+						conn.prep("ALTER TABLE `{permissions_entity}` DROP COLUMN `prefix`, DROP COLUMN `suffix`").execute();
+						conn.prep("ALTER TABLE `{permissions_entity}` ADD CONSTRAINT UNIQUE KEY `name` (`name`, `type`)").execute();
 
-					// Update tables
-					conn.prep("ALTER TABLE `{permissions_entity}` DROP KEY `name`").execute();
-					conn.prep("ALTER TABLE `{permissions_entity}` DROP COLUMN `prefix`, DROP COLUMN `suffix`").execute();
-					conn.prep("ALTER TABLE `{permissions_entity}` ADD CONSTRAINT UNIQUE KEY `name` (`name`, `type`)").execute();
-
-					conn.prep("ALTER TABLE `{permissions}` DROP KEY `unique`").execute();
-					conn.prep("ALTER TABLE `{permissions}` ADD CONSTRAINT UNIQUE `unique` (`name`,`permission`,`world`,`type`)").execute();
+						conn.prep("ALTER TABLE `{permissions}` DROP KEY `unique`").execute();
+						conn.prep("ALTER TABLE `{permissions}` ADD CONSTRAINT UNIQUE `unique` (`name`,`permission`,`world`,`type`)").execute();
+					}
 				} catch (SQLException | IOException e) {
 					throw new PermissionBackendException(e);
 				}
@@ -278,8 +289,8 @@ public class SQLBackend extends PermissionBackend {
 	 * @param list The pointer to current cache state
 	 * @param data The data to check for presence
 	 */
-	private void updateNameCache(AtomicReference<ImmutableSet<String>> list, PermissionsData data) {
-		ImmutableSet<String> cache, newVal;
+	private void updateNameCache(AtomicReference<Set<String>> list, PermissionsData data) {
+		Set<String> cache, newVal;
 		do {
 			newVal = cache = list.get();
 			if (cache == null || (!cache.contains(data.getIdentifier()) && !data.isVirtual())) {
@@ -295,7 +306,7 @@ public class SQLBackend extends PermissionBackend {
 	 * @param data The data object that was updated making this necessary.
 	 */
 	void updateNameCache(SQLData data) {
-		final AtomicReference<ImmutableSet<String>> ref;
+		final AtomicReference<Set<String>> ref;
 		switch (data.getType()) {
 			case USER:
 				ref = userNamesCache;
@@ -316,14 +327,14 @@ public class SQLBackend extends PermissionBackend {
 	 * @param type The type to get
 	 * @return A set of known entity names
 	 */
-	private ImmutableSet<String> getEntityNames(AtomicReference<ImmutableSet<String>> cacheRef, SQLData.Type type) {
+	private Set<String> getEntityNames(AtomicReference<Set<String>> cacheRef, SQLData.Type type) {
 		while (true) {
-			ImmutableSet<String> cache = cacheRef.get();
+			Set<String> cache = cacheRef.get();
 			if (cache != null) {
 				return cache;
 			} else {
 				try (SQLConnection conn = getSQL()) {
-					ImmutableSet<String> newCache = ImmutableSet.copyOf(SQLData.getEntitiesNames(conn, type, false));
+					Set<String> newCache = Collections.unmodifiableSet(new HashSet<>(SQLData.getEntitiesNames(conn, type, false)));
 					if (cacheRef.compareAndSet(null, newCache)) {
 						return newCache;
 					}
@@ -507,6 +518,45 @@ public class SQLBackend extends PermissionBackend {
 
 	@Override
 	public void setPersistent(boolean persist) {}
+
+	@Override
+	protected void backupDatabase() throws IOException {
+		if (!"sqlite".equalsIgnoreCase(dbDriver)) {
+			super.backupDatabase();
+			return;
+		}
+
+		String location = dbUri.substring(dbDriver.length() + 1);
+		if (location.contains(":memory:") || location.contains("mode=memory")) {
+			getLogger().warning("Skipping SQLite migration backup for an in-memory database");
+			return;
+		}
+
+		String path = location;
+		if (location.startsWith("file:")) {
+			String fileLocation = location.substring("file:".length());
+			try {
+				String uriPath = URI.create(location).getPath();
+				path = uriPath == null || uriPath.isEmpty() ? fileLocation : uriPath;
+			} catch (IllegalArgumentException e) {
+				// SQLite accepts plain file paths containing spaces even though they
+				// are not valid URI syntax.
+				path = fileLocation;
+			}
+		}
+		int queryIndex = path.indexOf('?');
+		if (queryIndex >= 0) {
+			path = path.substring(0, queryIndex);
+		}
+		if (path.isEmpty()) {
+			throw new IOException("Unable to determine SQLite database file for migration backup");
+		}
+
+		File source = new File(path);
+		File backup = new File(getManager().getConfiguration().getBasedir(),
+				getConfig().getName() + "-backup." + getSchemaVersion() + ".sqlite.bak");
+		Files.copy(source.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+	}
 
 	@Override
 	public void writeContents(Writer writer) throws IOException {

@@ -18,7 +18,6 @@
  */
 package ru.tehkode.permissions;
 
-import com.google.common.collect.Maps;
 import org.apache.commons.lang.Validate;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -26,7 +25,6 @@ import ru.tehkode.permissions.events.PermissionEntityEvent;
 import ru.tehkode.permissions.exceptions.RankingException;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 /**
@@ -34,14 +32,15 @@ import java.util.logging.Level;
  */
 public class PermissionUser extends PermissionEntity {
 
-	private final static String PERMISSION_NOT_FOUND = "<not found>"; // used replace null for ConcurrentHashMap
+	private final static String PERMISSION_NOT_FOUND = "<not found>"; // sentinel for cached negative permission checks
 
 	private final PermissionsUserData data;
+	private final Object cacheLock = new Object();
 	protected Map<String, List<PermissionGroup>> cachedGroups = new HashMap<>();
 	protected Map<String, List<String>> cachedPermissions = new HashMap<>();
 	protected Map<String, String> cachedPrefix = new HashMap<>();
 	protected Map<String, String> cachedSuffix = new HashMap<>();
-	protected Map<String, String> cachedAnwsers = new ConcurrentHashMap<>();
+	protected Map<String, String> cachedAnwsers = new HashMap<>();
 	protected Map<String, String> cachedOptions = new HashMap<>();
 
 	public PermissionUser(String playerName, PermissionsUserData data, PermissionManager manager) {
@@ -90,34 +89,36 @@ public class PermissionUser extends PermissionEntity {
 
 	@Override
 	public String getOption(String optionName, String worldName, String defaultValue) {
-		String cacheIndex = worldName + "|" + optionName;
+		synchronized (cacheLock) {
+			String cacheIndex = worldName + "|" + optionName;
 
-		if (this.cachedOptions.containsKey(cacheIndex)) {
-			return this.cachedOptions.get(cacheIndex);
+			if (this.cachedOptions.containsKey(cacheIndex)) {
+				return this.cachedOptions.get(cacheIndex);
+			}
+
+			String value = super.getOption(optionName, worldName, null);
+			if (value != null) {
+				this.cachedOptions.put(cacheIndex, value);
+				return value;
+			}
+
+			return defaultValue;
 		}
-
-		String value = super.getOption(optionName, worldName, null);
-		if (value != null) {
-			this.cachedOptions.put(cacheIndex, value);
-			return value;
-		}
-
-		// Nothing found
-		return defaultValue;
 	}
 
 	@Override
 	protected List<PermissionGroup> getParentsInternal(String worldName) {
-		if (!this.cachedGroups.containsKey(worldName)) {
-			List<PermissionGroup> groups = super.getParentsInternal(worldName);
-			if (groups.isEmpty()) {
-				groups.addAll(manager.getDefaultGroups(worldName));
-				Collections.sort(groups);
+		synchronized (cacheLock) {
+			if (!this.cachedGroups.containsKey(worldName)) {
+				List<PermissionGroup> groups = super.getParentsInternal(worldName);
+				if (groups.isEmpty()) {
+					groups.addAll(manager.getDefaultGroups(worldName));
+					Collections.sort(groups);
+				}
+				this.cachedGroups.put(worldName, groups);
 			}
-			this.cachedGroups.put(worldName, groups);
+			return this.cachedGroups.get(worldName);
 		}
-
-		return this.cachedGroups.get(worldName);
 	}
 
 	@Deprecated
@@ -462,11 +463,12 @@ public class PermissionUser extends PermissionEntity {
 
 	@Override
 	public List<String> getPermissions(String worldName) {
-		if (!this.cachedPermissions.containsKey(worldName)) {
-			this.cachedPermissions.put(worldName, super.getPermissions(worldName));
+		synchronized (cacheLock) {
+			if (!this.cachedPermissions.containsKey(worldName)) {
+				this.cachedPermissions.put(worldName, super.getPermissions(worldName));
+			}
+			return this.cachedPermissions.get(worldName);
 		}
-
-		return this.cachedPermissions.get(worldName);
 	}
 
 	protected int getPromoterRankAndCheck(PermissionUser promoter, String ladderName) throws RankingException {
@@ -504,11 +506,12 @@ public class PermissionUser extends PermissionEntity {
 
 	@Override
 	public String getPrefix(String worldName) {
-		if (!this.cachedPrefix.containsKey(worldName)) {
-			this.cachedPrefix.put(worldName, super.getPrefix(worldName));
+		synchronized (cacheLock) {
+			if (!this.cachedPrefix.containsKey(worldName)) {
+				this.cachedPrefix.put(worldName, super.getPrefix(worldName));
+			}
+			return this.cachedPrefix.get(worldName);
 		}
-
-		return this.cachedPrefix.get(worldName);
 	}
 
 	@Override
@@ -531,43 +534,37 @@ public class PermissionUser extends PermissionEntity {
 
 	@Override
 	public String getSuffix(String worldName) {
-		if (!this.cachedSuffix.containsKey(worldName)) {
-			this.cachedSuffix.put(worldName, super.getSuffix(worldName));
+		synchronized (cacheLock) {
+			if (!this.cachedSuffix.containsKey(worldName)) {
+				this.cachedSuffix.put(worldName, super.getSuffix(worldName));
+			}
+			return this.cachedSuffix.get(worldName);
 		}
-
-		return this.cachedSuffix.get(worldName);
 	}
 
 	@Override
 	public String getMatchingExpression(String permission, String world) {
-		String cacheId = world + ":" + permission;
-		if (!this.cachedAnwsers.containsKey(cacheId)) {
-			String result = super.getMatchingExpression(permission, world);
-
-			if (result == null) {    // this is actually kinda dirty clutch
-				result = PERMISSION_NOT_FOUND;  // ConcurrentHashMap deny storage of null values
+		synchronized (cacheLock) {
+			String cacheId = world + ":" + permission;
+			if (!this.cachedAnwsers.containsKey(cacheId)) {
+				String result = super.getMatchingExpression(permission, world);
+				this.cachedAnwsers.put(cacheId, result == null ? PERMISSION_NOT_FOUND : result);
 			}
 
-			this.cachedAnwsers.put(cacheId, result);
+			String result = this.cachedAnwsers.get(cacheId);
+			return PERMISSION_NOT_FOUND.equals(result) ? null : result;
 		}
-
-		String result = this.cachedAnwsers.get(cacheId);
-
-		if (PERMISSION_NOT_FOUND.equals(result)) {
-			result = null;
-		}
-
-		return result;
 	}
 
 	protected void clearCache() {
-		this.cachedPrefix.clear();
-		this.cachedSuffix.clear();
-
-		this.cachedGroups.clear();
-		this.cachedPermissions.clear();
-		this.cachedAnwsers.clear();
-		this.cachedOptions.clear();
+		synchronized (cacheLock) {
+			this.cachedPrefix.clear();
+			this.cachedSuffix.clear();
+			this.cachedGroups.clear();
+			this.cachedPermissions.clear();
+			this.cachedAnwsers.clear();
+			this.cachedOptions.clear();
+		}
 	}
 
 	@Override
@@ -591,9 +588,16 @@ public class PermissionUser extends PermissionEntity {
 				if (group == null) { // Not a timed group
 					continue;
 				}
-				long groupLifetime = Long.parseLong(entry.getValue());
-				if (groupLifetime > 0 && groupLifetime <= System.currentTimeMillis() / 1000) { // check for expiration
-					removeGroups.add(Maps.immutableEntry(group, world.getKey()));
+					final long groupLifetime;
+					try {
+						groupLifetime = Long.parseLong(entry.getValue());
+					} catch (NumberFormatException ex) {
+						manager.getLogger().warning("Ignoring invalid timed-group expiry '" + entry.getValue()
+								+ "' for user " + getIdentifier() + " (option " + entry.getKey() + ")");
+						continue;
+					}
+					if (groupLifetime > 0 && groupLifetime <= System.currentTimeMillis() / 1000) { // check for expiration
+						removeGroups.add(new AbstractMap.SimpleImmutableEntry<>(group, world.getKey()));
 				} else {
 					nextExpiration = Math.min(nextExpiration, groupLifetime);
 				}
@@ -616,7 +620,8 @@ public class PermissionUser extends PermissionEntity {
 	}
 
 	static String getTimedGroupName(String option) {
-		if (!option.startsWith("group-") && !option.endsWith("-until")) {
+		if (option == null || !option.startsWith("group-") || !option.endsWith("-until")
+				|| option.length() <= "group-".length() + "-until".length()) {
 			return null;
 		}
 		return option.substring("group-".length(), option.length() - "-until".length());
@@ -625,12 +630,34 @@ public class PermissionUser extends PermissionEntity {
 	// Compatibility methods
 	@Deprecated
 	public String[] getGroupsNames() {
-		return getGroupsNames(null);
+		Player player = getPlayer();
+		return getGroupsNames(player == null ? null : player.getWorld().getName());
 	}
 
+	/**
+	 * Legacy integrations such as LWC expect a player's effective groups, not only
+	 * the directly assigned parents. Include world-specific memberships and all
+	 * inherited ancestors while guarding against cyclic group graphs.
+	 */
 	@Deprecated
 	public String[] getGroupsNames(String world) {
-		return getParentIdentifiers(world).toArray(new String[0]);
+		List<String> names = new ArrayList<>();
+		Set<String> visited = new HashSet<>();
+		for (PermissionGroup group : getParents(world)) {
+			appendEffectiveGroup(group, world, visited, names);
+		}
+		return names.toArray(new String[0]);
+	}
+
+	private void appendEffectiveGroup(PermissionGroup group, String world, Set<String> visited, List<String> names) {
+		String identifier = group.getIdentifier();
+		if (!visited.add(identifier.toLowerCase(Locale.ENGLISH))) {
+			return;
+		}
+		names.add(identifier);
+		for (PermissionGroup parent : group.getParents(world)) {
+			appendEffectiveGroup(parent, world, visited, names);
+		}
 	}
 
 

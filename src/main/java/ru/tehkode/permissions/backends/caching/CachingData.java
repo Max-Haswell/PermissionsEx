@@ -5,6 +5,7 @@ import ru.tehkode.permissions.PermissionsData;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -86,51 +87,56 @@ public abstract class CachingData implements PermissionsData {
 
 	@Override
 	public List<String> getPermissions(String worldName) {
-		if (permissions == null) {
-			loadPermissions();
+		synchronized (lock) {
+			if (permissions == null) {
+				loadPermissions();
+			}
+			List<String> ret = permissions.get(worldName);
+			return ret == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<>(ret));
 		}
-		List<String> ret = permissions.get(worldName);
-		return ret == null ? Collections.<String>emptyList() : Collections.unmodifiableList(ret);
 	}
 
 	@Override
 	public void setPermissions(List<String> permissions, final String worldName) {
-		if (this.permissions == null) {
-			loadPermissions();
-		}
 		final List<String> safePermissions = new ArrayList<>(permissions);
+		synchronized (lock) {
+			if (this.permissions == null) {
+				loadPermissions();
+			}
+			this.permissions.put(worldName, safePermissions);
+			clearWorldsCache();
+		}
 		execute(new Runnable() {
 			@Override
 			public void run() {
-				clearWorldsCache();
 				getBackingData().setPermissions(safePermissions, worldName);
 			}
 		});
-		this.permissions.put(worldName, safePermissions);
 	}
 
 	@Override
 	public Map<String, List<String>> getPermissionsMap() {
-		if (permissions == null) {
-			loadPermissions();
-		}
+		synchronized (lock) {
+			if (permissions == null) {
+				loadPermissions();
+			}
 
-		Map<String, List<String>> ret = new HashMap<>();
-		for (Map.Entry<String, List<String>> e : permissions.entrySet()) {
-			ret.put(e.getKey(), Collections.unmodifiableList(e.getValue()));
+			Map<String, List<String>> ret = new HashMap<>();
+			for (Map.Entry<String, List<String>> e : permissions.entrySet()) {
+				ret.put(e.getKey(), Collections.unmodifiableList(new ArrayList<>(e.getValue())));
+			}
+			return Collections.unmodifiableMap(ret);
 		}
-		return Collections.unmodifiableMap(ret);
 	}
 
 	@Override
 	public Set<String> getWorlds() {
-		Set<String> worlds = this.worlds;
-		if (worlds == null) {
-			synchronized (lock) {
-				this.worlds = worlds = getBackingData().getWorlds();
+		synchronized (lock) {
+			if (worlds == null) {
+				worlds = Collections.unmodifiableSet(new HashSet<>(getBackingData().getWorlds()));
 			}
+			return worlds;
 		}
-		return worlds;
 	}
 
 	protected void clearWorldsCache() {
@@ -139,31 +145,23 @@ public abstract class CachingData implements PermissionsData {
 
 	@Override
 	public String getOption(String option, String worldName) {
-		if (options == null) {
-			loadOptions();
+		synchronized (lock) {
+			if (options == null) {
+				loadOptions();
+			}
+			Map<String, String> worldOpts = options.get(worldName);
+			return worldOpts == null ? null : worldOpts.get(option);
 		}
-		Map<String, String> worldOpts = options.get(worldName);
-		if (worldOpts == null) {
-			return null;
-		}
-		return worldOpts.get(option);
 	}
 
 	@Override
 	public void setOption(final String option, final String value, final String world) {
-		if (options == null) {
-			loadOptions();
-		}
-		execute(new Runnable() {
-			@Override
-			public void run() {
-				getBackingData().setOption(option, value, world);
+		synchronized (lock) {
+			if (options == null) {
+				loadOptions();
 			}
-		});
-		if (options != null) {
 			Map<String, String> optionsMap = options.get(world);
 			if (optionsMap == null) {
-				// TODO Concurrentify
 				optionsMap = new HashMap<>();
 				options.put(world, optionsMap);
 				clearWorldsCache();
@@ -174,52 +172,69 @@ public abstract class CachingData implements PermissionsData {
 				optionsMap.put(option, value);
 			}
 		}
+		execute(new Runnable() {
+			@Override
+			public void run() {
+				getBackingData().setOption(option, value, world);
+			}
+		});
 	}
 
 	@Override
 	public Map<String, String> getOptions(String worldName) {
-		if (options == null) {
-			loadOptions();
+		synchronized (lock) {
+			if (options == null) {
+				loadOptions();
+			}
+			Map<String, String> opts = options.get(worldName);
+			return opts == null ? Collections.<String, String>emptyMap()
+					: Collections.unmodifiableMap(new HashMap<>(opts));
 		}
-		Map<String, String> opts = options.get(worldName);
-		return opts == null ? Collections.<String, String>emptyMap() : Collections.unmodifiableMap(opts);
 	}
 
 	@Override
 	public Map<String, Map<String, String>> getOptionsMap() {
-		if (options == null) {
-			loadOptions();
+		synchronized (lock) {
+			if (options == null) {
+				loadOptions();
+			}
+			Map<String, Map<String, String>> ret = new HashMap<>();
+			for (Map.Entry<String, Map<String, String>> e : options.entrySet()) {
+				ret.put(e.getKey(), Collections.unmodifiableMap(new HashMap<>(e.getValue())));
+			}
+			return Collections.unmodifiableMap(ret);
 		}
-		Map<String, Map<String, String>> ret = new HashMap<>();
-		for (Map.Entry<String, Map<String, String>> e : options.entrySet()) {
-			ret.put(e.getKey(), Collections.unmodifiableMap(e.getValue()));
-		}
-		return Collections.unmodifiableMap(ret);
 	}
 
 	@Override
 	public List<String> getParents(String worldName) {
-		if (parents == null) {
-			loadInheritance();
-		}
+		synchronized (lock) {
+			if (parents == null) {
+				loadInheritance();
+			}
 
-		List<String> worldParents = parents.get(worldName);
-		return worldParents == null ? Collections.<String>emptyList() : worldParents;
+			List<String> worldParents = parents.get(worldName);
+			return worldParents == null ? Collections.<String>emptyList()
+					: Collections.unmodifiableList(new ArrayList<>(worldParents));
+		}
 	}
 
 	@Override
 	public void setParents(final List<String> rawParents, final String worldName) {
-		if (this.parents == null) {
-			loadInheritance();
-		}
 		final List<String> safeParents = new ArrayList<>(rawParents);
+		synchronized (lock) {
+			if (this.parents == null) {
+				loadInheritance();
+			}
+			this.parents.put(worldName, Collections.unmodifiableList(new ArrayList<>(safeParents)));
+			clearWorldsCache();
+		}
 		execute(new Runnable() {
 			@Override
 			public void run() {
 				getBackingData().setParents(safeParents, worldName);
 			}
 		});
-		this.parents.put(worldName, Collections.unmodifiableList(safeParents));
 	}
 
 	@Override
@@ -247,13 +262,15 @@ public abstract class CachingData implements PermissionsData {
 
 	@Override
 	public Map<String, List<String>> getParentsMap() {
-		if (parents == null) {
-			loadInheritance();
+		synchronized (lock) {
+			if (parents == null) {
+				loadInheritance();
+			}
+			Map<String, List<String>> ret = new HashMap<>();
+			for (Map.Entry<String, List<String>> e : parents.entrySet()) {
+				ret.put(e.getKey(), Collections.unmodifiableList(new ArrayList<>(e.getValue())));
+			}
+			return Collections.unmodifiableMap(ret);
 		}
-		Map<String, List<String>> ret = new HashMap<>();
-		for (Map.Entry<String, List<String>> e : parents.entrySet()) {
-			ret.put(e.getKey(), Collections.unmodifiableList(e.getValue()));
-		}
-		return Collections.unmodifiableMap(ret);
 	}
 }

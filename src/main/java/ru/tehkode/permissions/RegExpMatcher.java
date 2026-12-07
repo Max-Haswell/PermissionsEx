@@ -1,45 +1,51 @@
 package ru.tehkode.permissions;
 
-import com.google.common.cache.CacheBuilder;
-import com.google.common.cache.CacheLoader;
-import com.google.common.cache.LoadingCache;
 import ru.tehkode.permissions.bukkit.ErrorReport;
 
-import java.util.concurrent.ExecutionException;
-import java.util.regex.Matcher;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 public class RegExpMatcher implements PermissionMatcher {
 	public static final String RAW_REGEX_CHAR = "$";
 	protected static Pattern rangeExpression = Pattern.compile("(\\d+)-(\\d+)");
+	private static final int MAX_CACHED_PATTERNS = 500;
 
-	private final LoadingCache<String, Pattern> patternCache = CacheBuilder.newBuilder().maximumSize(500).build(new CacheLoader<String, Pattern>() {
+	private final Map<String, Pattern> patternCache = new LinkedHashMap<String, Pattern>(64, 0.75f, true) {
 		@Override
-		public Pattern load(String permission) throws Exception {
-			return createPattern(permission);
+		protected boolean removeEldestEntry(Map.Entry<String, Pattern> eldest) {
+			return size() > MAX_CACHED_PATTERNS;
 		}
-	});
+	};
 
 	@Override
 	public boolean isMatches(String expression, String permission) {
 		try {
-			Pattern permissionMatcher = patternCache.get(expression);
-			return permissionMatcher.matcher(permission).matches();
-		} catch (ExecutionException e) {
+			return getPattern(expression).matcher(permission).matches();
+		} catch (RuntimeException e) {
 			ErrorReport.handleError("While checking for regex match for " + permission + " against expression " + expression, e);
 			return false;
 		}
+	}
 
-
+	private Pattern getPattern(String expression) {
+		synchronized (patternCache) {
+			Pattern pattern = patternCache.get(expression);
+			if (pattern == null) {
+				pattern = createPattern(expression);
+				patternCache.put(expression, pattern);
+			}
+			return pattern;
+		}
 	}
 
 	protected static Pattern createPattern(String expression) {
-        try {
-		    return Pattern.compile(prepareRegexp(expression), Pattern.CASE_INSENSITIVE);
-        } catch (PatternSyntaxException e) {
-            return Pattern.compile(Pattern.quote(expression), Pattern.CASE_INSENSITIVE);
-        }
+		try {
+			return Pattern.compile(prepareRegexp(expression), Pattern.CASE_INSENSITIVE);
+		} catch (PatternSyntaxException e) {
+			return Pattern.compile(Pattern.quote(expression), Pattern.CASE_INSENSITIVE);
+		}
 	}
 
 	public static String prepareRegexp(String expression) {
@@ -56,37 +62,6 @@ public class RegExpMatcher implements PermissionMatcher {
 			expression = expression.substring(1);
 		}
 
-		String regexp = rawRegexp ? expression : expression.replace(".", "\\.").replace("*", "(.*)");
-
-	/*	try {
-			Matcher rangeMatcher = rangeExpression.matcher(regexp);
-			while (rangeMatcher.find()) {
-				StringBuilder range = new StringBuilder();
-				int from = Integer.parseInt(rangeMatcher.group(1));
-				int to = Integer.parseInt(rangeMatcher.group(2));
-
-				if (from > to) {
-					int temp = from;
-					from = to;
-					to = temp;
-				} // swap them
-
-				range.append("(");
-
-				for (int i = from; i <= to; i++) {
-					range.append(i);
-					if (i < to) {
-						range.append("|");
-					}
-				}
-
-				range.append(")");
-
-				regexp = regexp.replace(rangeMatcher.group(0), range.toString());
-			}
-		} catch (Throwable ignore) {
-		}*/
-
-		return regexp;
+		return rawRegexp ? expression : expression.replace(".", "\\.").replace("*", "(.*)");
 	}
 }

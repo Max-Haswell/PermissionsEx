@@ -1,6 +1,5 @@
 package ru.tehkode.permissions.bukkit.regexperms;
 
-import com.google.common.collect.Sets;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
 import org.bukkit.plugin.PluginManager;
@@ -170,7 +169,8 @@ public class PEXPermissionSubscriptionMap extends HashMap<String, Map<Permissibl
 					pexMatches.add(player);
 				}
 			}
-			return Sets.union(pexMatches, backing.keySet());
+			pexMatches.addAll(backing.keySet());
+			return pexMatches;
 		}
 
 		@Override

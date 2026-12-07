@@ -75,7 +75,7 @@ public abstract class PermissionBackend {
 		Collections.sort(schemaUpdates);
 	}
 
-	protected void performSchemaUpdate() {
+	protected void performSchemaUpdate() throws PermissionBackendException {
 		int version = getSchemaVersion();
 		int newVersion = version;
 		try {
@@ -91,7 +91,8 @@ public abstract class PermissionBackend {
 					newVersion = Math.max(update.getUpdateVersion(), newVersion);
 				} catch (Throwable t) {
 					ErrorReport.handleError("While updating to " + update.getUpdateVersion() + " from " + newVersion, t);
-					break;
+					throw new PermissionBackendException("Schema migration to version "
+							+ update.getUpdateVersion() + " failed", t);
 				}
 			}
 		} finally {

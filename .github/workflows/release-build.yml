@@ -1,0 +1,54 @@
+name: Release build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build stable plugin artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Set up Maven
+        uses: stCarolas/setup-maven@v5
+        with:
+          maven-version: '3.6.3'
+
+      - name: Set up Gradle for AccountsClient dependency
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+
+      - name: Build AccountsClient dependency
+        run: ./etc/build-accountsclient.sh
+
+      - name: Build a uniquely versioned stable release
+        shell: bash
+        run: |
+          # The workflow run number is monotonic for this workflow. Start after 1.23.5.
+          VERSION="1.23.$((5 + GITHUB_RUN_NUMBER))"
+          echo "PEX_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building PermissionsEx $VERSION"
+          mvn -B -ntp -Drevision="$VERSION" clean verify
+
+      - name: Publish build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PermissionsEx-${{ env.PEX_VERSION }}
+          path: target/PermissionsEx-${{ env.PEX_VERSION }}.jar
+          if-no-files-found: error
+          retention-days: 90

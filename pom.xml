@@ -2,12 +2,14 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>ru.tehkode</groupId>
     <artifactId>PermissionsEx</artifactId>
-    <version>1.23.5-SNAPSHOT</version>
+    <version>${revision}</version>
     <name>PermissionsEx</name>
     <url>https://github.com/PEXPlugins/PermissionsEx</url>
     <properties>
         <netbeans.hint.license>gpl2</netbeans.hint.license>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Stable default for local builds; CI overrides this with a unique release number. -->
+        <revision>1.23.5</revision>
     </properties>
     <issueManagement>
         <system>GitHub</system>

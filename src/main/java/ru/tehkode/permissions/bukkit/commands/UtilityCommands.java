@@ -18,7 +18,6 @@
  */
 package ru.tehkode.permissions.bukkit.commands;
 
-import com.google.common.collect.Iterables;
 import com.mojang.api.profiles.HttpProfileRepository;
 import com.mojang.api.profiles.Profile;
 import com.mojang.api.profiles.ProfileRepository;
@@ -37,11 +36,13 @@ import ru.tehkode.permissions.commands.CommandsManager.CommandBinding;
 import ru.tehkode.permissions.exceptions.PermissionBackendException;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -182,8 +183,31 @@ public class UtilityCommands extends PermissionsCommand {
 
 		sender.sendMessage("Beginning conversion to UUID in " + (int) Math.ceil(userIdentifiers.size() / 50000.0) + " batches of max 50k (1 batch is executed every 10 minutes)");
 		backend.setPersistent(false);
-		final Iterator<List<String>> splitIdentifiers = Iterables.partition(userIdentifiers, 50 * 1000).iterator(); // 50k users per 10 minutes
-		final AtomicInteger batchNum = new AtomicInteger(1);
+			final Iterator<String> remainingIdentifiers = userIdentifiers.iterator();
+			final Iterator<List<String>> splitIdentifiers = new Iterator<List<String>>() {
+				@Override
+				public boolean hasNext() {
+					return remainingIdentifiers.hasNext();
+				}
+
+				@Override
+				public List<String> next() {
+					if (!hasNext()) {
+						throw new NoSuchElementException();
+					}
+					List<String> batch = new ArrayList<>(50 * 1000);
+					while (batch.size() < 50 * 1000 && remainingIdentifiers.hasNext()) {
+						batch.add(remainingIdentifiers.next());
+					}
+					return batch;
+				}
+
+				@Override
+				public void remove() {
+					throw new UnsupportedOperationException();
+				}
+			};
+			final AtomicInteger batchNum = new AtomicInteger(1);
 
 		plugin.getPermissionsManager().getExecutor().execute(new Runnable() {
 			@Override

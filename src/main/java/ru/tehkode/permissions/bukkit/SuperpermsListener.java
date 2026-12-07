@@ -102,7 +102,7 @@ public class SuperpermsListener implements Listener {
 
 	private void updatePlayerMetadata(Permission rootPermission, PermissionUser user, String worldName) {
 		rootPermission.getChildren().clear();
-		final List<String> groups = user.getParentIdentifiers(worldName);
+		final List<String> groups = java.util.Arrays.asList(user.getGroupsNames(worldName));
 		final Map<String, String> options = user.getOptions(worldName);
 		// Metadata
 		// Groups

@@ -39,18 +39,35 @@ public class FileConfig extends YamlConfiguration {
 	}
 
 	public void save() throws IOException {
-		if (!saveSuppressed) {
-			this.save(tempFile);
-			oldFile.delete();
-			if (!file.exists() || file.renameTo(oldFile)) {
-				if (!tempFile.renameTo(file)) {
-					throw new IOException("Unable to overwrite config with temporary file! New config is at " + tempFile + ", old config at" + oldFile);
-				} else {
-					if (!oldFile.delete()) {
-						throw new IOException("Unable to delete old file " + oldFile);
-					}
-				}
+		if (saveSuppressed) {
+			return;
+		}
+
+		this.save(tempFile);
+		boolean movedOldFile = false;
+		if (file.exists()) {
+			if (oldFile.exists() && !oldFile.delete()) {
+				throw new IOException("Unable to remove previous backup " + oldFile);
 			}
+			if (!file.renameTo(oldFile)) {
+				throw new IOException("Unable to move existing permissions file to backup: " + file);
+			}
+			movedOldFile = true;
+		}
+
+		if (!tempFile.renameTo(file)) {
+			if (movedOldFile && !oldFile.renameTo(file)) {
+				throw new IOException("Unable to install temporary config " + tempFile
+						+ " or restore previous config from " + oldFile);
+			}
+			throw new IOException("Unable to overwrite config with temporary file! New config is at "
+					+ tempFile + (movedOldFile ? ", old config restored from " + oldFile : ""));
+		}
+
+		// The new file is already safely installed; a stale backup is preferable to
+		// reporting a failed save after the write actually succeeded.
+		if (movedOldFile) {
+			oldFile.delete();
 		}
 	}
 

@@ -1,18 +1,19 @@
 package ru.tehkode.permissions.bukkit.regexperms;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Multimap;
-import com.google.common.collect.Multimaps;
 import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
 import ru.tehkode.utils.FieldReplacer;
 
+import java.util.AbstractMap;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * @author zml2008
@@ -22,11 +23,9 @@ public class PermissionList extends HashMap<String, Permission> {
 
 	private static final Map<Class<?>, FieldReplacer<Permission, Map>> CHILDREN_MAPS = new HashMap<>();
 	/**
-	 * k = child permission
-	 * v.k = parent permission
-	 * v.v = value parent gives child
+	 * key = child permission; value = (parent permission, value parent gives child)
 	 */
-	private final Multimap<String, Map.Entry<String, Boolean>> childParentMapping = Multimaps.synchronizedMultimap(HashMultimap.<String, Map.Entry<String, Boolean>>create());
+	private final Map<String, Set<Map.Entry<String, Boolean>>> childParentMapping = new HashMap<>();
 
 	public PermissionList() {
 		super();
@@ -34,50 +33,92 @@ public class PermissionList extends HashMap<String, Permission> {
 
 	public PermissionList(Map<? extends String, ? extends Permission> existing) {
 		super(existing);
+		for (Permission permission : values()) {
+			registerPermission(permission);
+		}
 	}
 
 	private FieldReplacer<Permission, Map> getFieldReplacer(Permission perm) {
-		FieldReplacer<Permission, Map> ret = CHILDREN_MAPS.get(perm.getClass());
-		if (ret == null) {
-			ret = new FieldReplacer<>(perm.getClass(), "children", Map.class);
-			CHILDREN_MAPS.put(perm.getClass(), ret);
+		synchronized (CHILDREN_MAPS) {
+			FieldReplacer<Permission, Map> ret = CHILDREN_MAPS.get(perm.getClass());
+			if (ret == null) {
+				ret = new FieldReplacer<>(perm.getClass(), "children", Map.class);
+				CHILDREN_MAPS.put(perm.getClass(), ret);
+			}
+			return ret;
 		}
-		return ret;
 	}
 
-	private void removeAllChildren(String perm) {
-		for (Iterator<Map.Entry<String, Map.Entry<String, Boolean>>> it = childParentMapping.entries().iterator(); it.hasNext();) {
-			if (it.next().getValue().getKey().equals(perm)) {
-				it.remove();
+	private String normalize(String permission) {
+		return permission.toLowerCase(Locale.ENGLISH);
+	}
+
+	private void addParentMapping(String child, String parent, Boolean value) {
+		synchronized (childParentMapping) {
+			String key = normalize(child);
+			Set<Map.Entry<String, Boolean>> parents = childParentMapping.get(key);
+			if (parents == null) {
+				parents = new HashSet<>();
+				childParentMapping.put(key, parents);
+			}
+			parents.add(new AbstractMap.SimpleImmutableEntry<>(parent, value));
+		}
+	}
+
+	private void removeParentMapping(String child, String parent) {
+		synchronized (childParentMapping) {
+			String key = normalize(child);
+			Set<Map.Entry<String, Boolean>> parents = childParentMapping.get(key);
+			if (parents == null) {
+				return;
+			}
+			for (Iterator<Map.Entry<String, Boolean>> it = parents.iterator(); it.hasNext();) {
+				if (it.next().getKey().equals(parent)) {
+					it.remove();
+				}
+			}
+			if (parents.isEmpty()) {
+				childParentMapping.remove(key);
+			}
+		}
+	}
+
+	private void removeAllChildren(String parent) {
+		synchronized (childParentMapping) {
+			for (Iterator<Map.Entry<String, Set<Map.Entry<String, Boolean>>>> outer = childParentMapping.entrySet().iterator(); outer.hasNext();) {
+				Map.Entry<String, Set<Map.Entry<String, Boolean>>> childEntry = outer.next();
+				Set<Map.Entry<String, Boolean>> parents = childEntry.getValue();
+				for (Iterator<Map.Entry<String, Boolean>> inner = parents.iterator(); inner.hasNext();) {
+					if (inner.next().getKey().equals(parent)) {
+						inner.remove();
+					}
+				}
+				if (parents.isEmpty()) {
+					outer.remove();
+				}
 			}
 		}
 	}
 
 	private class NotifyingChildrenMap extends LinkedHashMap<String, Boolean> {
 		private final Permission perm;
+
 		public NotifyingChildrenMap(Permission perm) {
 			super(perm.getChildren());
 			this.perm = perm;
 		}
-		@Override
-		public Boolean remove(Object perm) {
-			removeFromMapping(String.valueOf(perm));
-			return super.remove(perm);
-		}
 
-		private void removeFromMapping(String child) {
-			for (Iterator<Map.Entry<String, Boolean>> it = childParentMapping.get(child).iterator(); it.hasNext();) {
-				if (it.next().getKey().equals(perm.getName())) {
-					it.remove();
-				}
-			}
+		@Override
+		public Boolean remove(Object child) {
+			removeParentMapping(String.valueOf(child), perm.getName());
+			return super.remove(child);
 		}
 
 		@Override
-		public Boolean put(String perm, Boolean val) {
-			//removeFromMapping(perm);
-			childParentMapping.put(perm, new SimpleEntry<>(this.perm.getName(), val));
-			return super.put(perm, val);
+		public Boolean put(String child, Boolean value) {
+			removeParentMapping(child, perm.getName());
+			addParentMapping(child, perm.getName(), value);
+			return super.put(child, value);
 		}
 
 		@Override
@@ -86,7 +127,6 @@ public class PermissionList extends HashMap<String, Permission> {
 			super.clear();
 		}
 	}
-
 
 	public static PermissionList inject(PluginManager manager) {
 		if (INJECTOR == null) {
@@ -99,33 +139,49 @@ public class PermissionList extends HashMap<String, Permission> {
 		return list;
 	}
 
-	@Override
-	public Permission put(String k, Permission v) {
-		for (Map.Entry<String, Boolean> ent : v.getChildren().entrySet()) {
-			childParentMapping.put(ent.getKey(), new SimpleEntry<>(v.getName(), ent.getValue()));
+	private void registerPermission(Permission permission) {
+		for (Map.Entry<String, Boolean> child : permission.getChildren().entrySet()) {
+			addParentMapping(child.getKey(), permission.getName(), child.getValue());
 		}
-		FieldReplacer<Permission, Map> repl = getFieldReplacer(v);
-		repl.set(v, new NotifyingChildrenMap(v));
-		return super.put(k, v);
+		FieldReplacer<Permission, Map> replacer = getFieldReplacer(permission);
+		replacer.set(permission, new NotifyingChildrenMap(permission));
 	}
 
 	@Override
-	public Permission remove(Object k) {
-		Permission ret = super.remove(k);
-		if (ret != null) {
-			removeAllChildren(k.toString());
-			getFieldReplacer(ret).set(ret, new LinkedHashMap<>(ret.getChildren()));
+	public Permission put(String key, Permission permission) {
+		Permission previous = super.get(key);
+		if (previous != null) {
+			removeAllChildren(previous.getName());
 		}
-		return ret;
+		registerPermission(permission);
+		return super.put(key, permission);
+	}
+
+	@Override
+	public Permission remove(Object key) {
+		Permission removed = super.remove(key);
+		if (removed != null) {
+			removeAllChildren(removed.getName());
+			getFieldReplacer(removed).set(removed, new LinkedHashMap<>(removed.getChildren()));
+		}
+		return removed;
 	}
 
 	@Override
 	public void clear() {
-		childParentMapping.clear();
+		synchronized (childParentMapping) {
+			childParentMapping.clear();
+		}
 		super.clear();
 	}
 
 	public Collection<Map.Entry<String, Boolean>> getParents(String permission) {
-		return ImmutableSet.copyOf(childParentMapping.get(permission.toLowerCase()));
+		synchronized (childParentMapping) {
+			Set<Map.Entry<String, Boolean>> parents = childParentMapping.get(normalize(permission));
+			if (parents == null || parents.isEmpty()) {
+				return Collections.emptySet();
+			}
+			return Collections.unmodifiableSet(new HashSet<>(parents));
+		}
 	}
 }
