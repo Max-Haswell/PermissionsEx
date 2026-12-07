@@ -4,9 +4,19 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Create a GitHub Release and attach the built JAR
+        type: boolean
+        required: true
+        default: false
+      release_version:
+        description: Release version, for example 1.23.12
+        type: string
+        required: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,9 +48,20 @@ jobs:
 
       - name: Build a uniquely versioned stable release
         shell: bash
+        env:
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           # The workflow run number is monotonic for this workflow. Start after 1.23.5.
-          VERSION="1.23.$((5 + GITHUB_RUN_NUMBER))"
+          if [ "$PUBLISH_RELEASE" = "true" ]; then
+            if [ -z "$RELEASE_VERSION" ]; then
+              echo "release_version is required when publish_release is enabled" >&2
+              exit 2
+            fi
+            VERSION="$RELEASE_VERSION"
+          else
+            VERSION="1.23.$((5 + GITHUB_RUN_NUMBER))"
+          fi
           echo "PEX_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Building PermissionsEx $VERSION"
           set +e
@@ -65,3 +86,15 @@ jobs:
           path: target/PermissionsEx-${{ env.PEX_VERSION }}.jar
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          TAG="STABLE-${RELEASE_VERSION}"
+          gh release create "$TAG" "target/PermissionsEx-${RELEASE_VERSION}.jar" \
+            --target "$GITHUB_SHA" \
+            --title "PermissionsEx ${RELEASE_VERSION}" \
+            --notes "Stable build with HaswellCore/LWC compatibility updates, timed-group parsing, SQLite migration and YAML-save fixes, and synchronized permission caches."
