@@ -30,3 +30,10 @@ CREATE TABLE `{permissions_inheritance}` (
 CREATE INDEX `permissions_inheritance_Index01` ON `{permissions_inheritance}` (`child`, `type`, `world`);
 
 CREATE INDEX `permissions_inheritance_Index02` ON `{permissions_inheritance}` (`parent`, `type`);
+
+CREATE TABLE `{permissions_context}` (
+  `name` varchar(255) NOT NULL,
+  `type` int NOT NULL,
+  `context` TEXT NOT NULL,
+  `permission` TEXT NOT NULL
+);

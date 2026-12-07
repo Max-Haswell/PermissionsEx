@@ -3,13 +3,15 @@ package ru.tehkode.permissions.backends.file;
 import org.bukkit.configuration.ConfigurationSection;
 import ru.tehkode.permissions.PermissionsGroupData;
 import ru.tehkode.permissions.PermissionsUserData;
+import ru.tehkode.permissions.ContextualPermissionsData;
+import ru.tehkode.permissions.api.PermissionContext;
 import ru.tehkode.permissions.bukkit.PermissionsEx;
 
 import java.io.IOException;
 import java.util.*;
 import java.util.logging.Level;
 
-public class FileData implements PermissionsUserData, PermissionsGroupData {
+public class FileData implements PermissionsUserData, PermissionsGroupData, ContextualPermissionsData {
 	protected transient final FileConfig config;
 	private String nodePath, entityName;
 	private final String basePath;
@@ -145,6 +147,32 @@ public class FileData implements PermissionsUserData, PermissionsGroupData {
 		}
 
 		return Collections.unmodifiableMap(allPermissions);
+	}
+
+	@Override
+	public Map<PermissionContext, List<String>> getContextualPermissions() {
+		Map<PermissionContext, List<String>> result = new LinkedHashMap<>();
+		ConfigurationSection section = node.getConfigurationSection("contextual-permissions");
+		if (section == null) return Collections.unmodifiableMap(result);
+		for (String key : section.getKeys(false)) {
+			List<String> values = section.getStringList(key);
+			result.put(PermissionContext.fromStorageKey(key), Collections.unmodifiableList(new ArrayList<>(values)));
+		}
+		return Collections.unmodifiableMap(result);
+	}
+
+	@Override
+	public void setContextualPermissions(PermissionContext context, List<String> permissions) {
+		if (context == null) throw new IllegalArgumentException("Context must not be null");
+		ConfigurationSection section = node.getConfigurationSection("contextual-permissions");
+		if (section == null && permissions != null && !permissions.isEmpty()) {
+			section = node.createSection("contextual-permissions");
+		}
+		if (section != null) {
+			section.set(context.toStorageKey(), permissions == null || permissions.isEmpty()
+					? null : new ArrayList<>(permissions));
+			save();
+		}
 	}
 
 	@Override

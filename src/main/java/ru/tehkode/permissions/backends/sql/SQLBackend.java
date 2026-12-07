@@ -138,6 +138,16 @@ public class SQLBackend extends PermissionBackend {
 				}
 			}
 		});
+		addSchemaUpdate(new SchemaUpdate(3) {
+			@Override
+			public void performUpdate() throws PermissionBackendException {
+				try (SQLConnection conn = getSQL()) {
+					conn.prep("CREATE TABLE IF NOT EXISTS `{permissions_context}` (`name` varchar(255) NOT NULL, `type` int NOT NULL, `context` text NOT NULL, `permission` text NOT NULL)").execute();
+				} catch (SQLException | IOException e) {
+					throw new PermissionBackendException(e);
+				}
+			}
+		});
 		addSchemaUpdate(new SchemaUpdate(1) {
 			@Override
 			public void performUpdate() throws PermissionBackendException {
@@ -206,6 +216,7 @@ public class SQLBackend extends PermissionBackend {
 			conn.prep("ALTER TABLE `{permissions}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
 			conn.prep("ALTER TABLE `{permissions_entity}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
 			conn.prep("ALTER TABLE `{permissions_inheritance}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
+			conn.prep("ALTER TABLE `{permissions_context}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
 		} catch (SQLException | IOException e) {
 			// Ignore, this MySQL version just doesn't support it.
 		}
@@ -570,6 +581,9 @@ public class SQLBackend extends PermissionBackend {
 			writeTable("permissions", conn, writer);
 			writeTable("permissions_entity", conn, writer);
 			writeTable("permissions_inheritance", conn, writer);
+			if (conn.hasTable("{permissions_context}")) {
+				writeTable("permissions_context", conn, writer);
+			}
 		} catch (SQLException e) {
 			throw new IOException(e);
 		}

@@ -272,7 +272,8 @@ public abstract class PermissionBackend {
 	/**
 	 * Array of backend aliases
 	 */
-	private static final Map<String, Class<? extends PermissionBackend>> REGISTERED_ALIASES = new HashMap<>();
+	private static final Map<String, Class<? extends PermissionBackend>> REGISTERED_ALIASES = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final Map<String, PermissionBackendFactory> REGISTERED_FACTORIES = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/**
 	 * Return class name for alias
@@ -319,10 +320,20 @@ public abstract class PermissionBackend {
 		if (!PermissionBackend.class.isAssignableFrom(backendClass)) {
 			throw new IllegalArgumentException("Provided class should be subclass of PermissionBackend"); // This should be enforced at compile time
 		}
-
 		REGISTERED_ALIASES.put(alias, backendClass);
+	}
 
-		//PermissionsEx.getLogger().info(alias + " backend registered!");
+	/** Register a backend factory under an alias. This avoids constructor reflection. */
+	public static void registerBackendFactory(String alias, PermissionBackendFactory factory) {
+		if (alias == null || alias.trim().isEmpty() || factory == null) {
+			throw new IllegalArgumentException("Backend alias and factory are required");
+		}
+		REGISTERED_FACTORIES.put(alias, factory);
+	}
+
+	/** Remove a previously registered factory (for plugin shutdown/reload). */
+	public static void unregisterBackendFactory(String alias) {
+		if (alias != null) REGISTERED_FACTORIES.remove(alias);
 	}
 
 	/**
@@ -380,6 +391,20 @@ public abstract class PermissionBackend {
 	public static PermissionBackend getBackend(String backendName, PermissionManager manager, ConfigurationSection config, String fallBackBackend) throws PermissionBackendException{
 		if (backendName == null || backendName.isEmpty()) {
 			backendName = DEFAULT_BACKEND;
+		}
+
+		PermissionBackendFactory factory = REGISTERED_FACTORIES.get(backendName);
+		if (factory != null) {
+			manager.getLogger().info("Initializing " + backendName + " backend");
+			try {
+				return factory.create(manager, config);
+			} catch (PermissionBackendException e) {
+				manager.getLogger().severe("Failed to initialize backend \"" + backendName + "\": " + e.getMessage());
+				throw e;
+			} catch (RuntimeException e) {
+				manager.getLogger().severe("Failed to initialize backend \"" + backendName + "\": " + e.getMessage());
+				throw e;
+			}
 		}
 
 		String className = getBackendClassName(backendName);

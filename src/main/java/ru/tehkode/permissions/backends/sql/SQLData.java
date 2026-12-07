@@ -2,6 +2,8 @@ package ru.tehkode.permissions.backends.sql;
 
 import ru.tehkode.permissions.PermissionsGroupData;
 import ru.tehkode.permissions.PermissionsUserData;
+import ru.tehkode.permissions.ContextualPermissionsData;
+import ru.tehkode.permissions.api.PermissionContext;
 
 import java.io.IOException;
 import java.sql.PreparedStatement;
@@ -19,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Data for SQL entities
  */
-public class SQLData implements PermissionsUserData, PermissionsGroupData {
+public class SQLData implements PermissionsUserData, PermissionsGroupData, ContextualPermissionsData {
 	private String identifier;
 	private final Type type;
 	private final SQLBackend backend;
@@ -92,6 +94,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData {
 			conn.prepAndBind("entity.rename.entity", identifier, this.identifier, this.type.ordinal()).execute();
 			conn.prepAndBind("entity.rename.permissions", identifier, this.identifier, this.type.ordinal()).execute();
 			conn.prepAndBind("entity.rename.inheritance", identifier, this.identifier, this.type.ordinal()).execute();
+			conn.prepAndBind("entity.rename.contextual_permissions", identifier, this.identifier, this.type.ordinal()).execute();
 			this.identifier = identifier;
 			backend.updateNameCache(this);
 			return true;
@@ -173,6 +176,49 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData {
 			ret.put(e.getKey(), Collections.unmodifiableList(e.getValue()));
 		}
 		return Collections.unmodifiableMap(ret);
+	}
+
+	@Override
+	public Map<PermissionContext, List<String>> getContextualPermissions() {
+		Map<PermissionContext, List<String>> result = new HashMap<>();
+		try (SQLConnection conn = backend.getSQL()) {
+			ResultSet rows = conn.prepAndBind("entity.contextual_permissions.get", getIdentifier(), type.ordinal()).executeQuery();
+			while (rows.next()) {
+				PermissionContext context = PermissionContext.fromStorageKey(rows.getString("context"));
+				List<String> permissions = result.get(context);
+				if (permissions == null) {
+					permissions = new LinkedList<>();
+					result.put(context, permissions);
+				}
+				permissions.add(rows.getString("permission"));
+			}
+		} catch (SQLException | IOException e) {
+			throw new RuntimeException(e);
+		}
+		Map<PermissionContext, List<String>> immutable = new HashMap<>();
+		for (Map.Entry<PermissionContext, List<String>> entry : result.entrySet()) {
+			immutable.put(entry.getKey(), Collections.unmodifiableList(entry.getValue()));
+		}
+		return Collections.unmodifiableMap(immutable);
+	}
+
+	@Override
+	public void setContextualPermissions(PermissionContext context, List<String> permissions) {
+		if (context == null) throw new IllegalArgumentException("Context must not be null");
+		if (permissions != null && !permissions.isEmpty() && isVirtual()) save();
+		try (SQLConnection conn = backend.getSQL()) {
+			conn.prepAndBind("entity.contextual_permissions.clear", getIdentifier(), type.ordinal(), context.toStorageKey()).execute();
+			if (permissions != null && !permissions.isEmpty()) {
+				PreparedStatement statement = conn.prep("entity.contextual_permissions.add");
+				for (String permission : permissions) {
+					conn.bind(statement, getIdentifier(), type.ordinal(), context.toStorageKey(), permission);
+					statement.addBatch();
+				}
+				statement.executeBatch();
+			}
+		} catch (SQLException | IOException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	@Override
@@ -289,6 +335,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData {
 				conn.prepAndBind("entity.delete.inheritance", this.getIdentifier(), this.type.ordinal()).execute();
 				// clear permissions
 				conn.prepAndBind("entity.delete.permissions", this.getIdentifier(), this.type.ordinal()).execute();
+				conn.prepAndBind("entity.delete.contextual_permissions", this.getIdentifier(), this.type.ordinal()).execute();
 				// clear info
 				conn.prepAndBind("entity.delete.entity", this.getIdentifier(), this.type.ordinal()).execute();
 				backend.updateNameCache(this);

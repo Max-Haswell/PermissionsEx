@@ -20,6 +20,7 @@ package ru.tehkode.permissions;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -31,6 +32,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.permissions.Permission;
 import ru.tehkode.permissions.events.PermissionEntityEvent;
+import ru.tehkode.permissions.api.PermissionContext;
+import ru.tehkode.permissions.api.PermissionSubjectRef;
+import ru.tehkode.permissions.api.PermissionSubjectSnapshot;
 
 /**
  * @author code
@@ -202,17 +206,69 @@ public abstract class PermissionEntity {
 	 * @return true if entity has this permission otherwise false
 	 */
 	public boolean has(String permission, String world) {
+		return hasInContext(permission, PermissionContext.world(world));
+	}
+
+	/** Evaluate a permission with context-specific rules, then fall back to legacy world rules. */
+	public boolean hasInContext(String permission, PermissionContext context) {
+		if (context == null) context = PermissionContext.empty();
 		if (permission != null && permission.isEmpty()) { // empty permission for public access :)
+			if (manager.isPermissionCheckObserved()) {
+				manager.notifyPermissionCheck(new ru.tehkode.permissions.api.PermissionCheck(
+						new PermissionSubjectRef(getType() == Type.USER ? PermissionSubjectRef.Type.USER : PermissionSubjectRef.Type.GROUP, getIdentifier()),
+						permission, context, PermissionCheckResult.TRUE, null, null));
+			}
 			return true;
 		}
-
-		String expression = getMatchingExpression(permission, world);
+		String world = context.getWorld();
+		PermissionMatch contextualMatch = findContextualMatch(permission, context);
+		String expression = contextualMatch == null ? getMatchingExpression(permission, world) : contextualMatch.expression;
+		boolean result = explainExpression(expression);
+		if (manager.isPermissionCheckObserved()) {
+			PermissionSubjectRef source = contextualMatch == null
+					? findPermissionSource(permission, world, expression) : contextualMatch.source;
+			manager.notifyPermissionCheck(new ru.tehkode.permissions.api.PermissionCheck(
+					new PermissionSubjectRef(getType() == Type.USER ? PermissionSubjectRef.Type.USER : PermissionSubjectRef.Type.GROUP, getIdentifier()),
+					permission, context, expression == null && !result ? PermissionCheckResult.UNDEFINED : PermissionCheckResult.fromBoolean(result), expression, source));
+		}
 
 		if (this.isDebug()) {
 			manager.getLogger().info("User " + this.getIdentifier() + " checked for \"" + permission + "\", " + (expression == null ? "no permission found" : "\"" + expression + "\" found"));
 		}
 
-		return explainExpression(expression);
+		return result;
+	}
+
+	/** Return immutable context-scoped permission entries, when supported by the backend. */
+	public Map<PermissionContext, List<String>> getContextualPermissions() {
+		if (!(getData() instanceof ContextualPermissionsData)) return Collections.emptyMap();
+		return ((ContextualPermissionsData) getData()).getContextualPermissions();
+	}
+
+	/** Replace context-scoped permissions for an exact required context. */
+	public void setContextualPermissions(PermissionContext context, List<String> permissions) {
+		if (!(getData() instanceof ContextualPermissionsData)) {
+			throw new UnsupportedOperationException("The configured backend does not support contextual permissions");
+		}
+		((ContextualPermissionsData) getData()).setContextualPermissions(context, permissions);
+		clearCache();
+		this.callEvent(PermissionEntityEvent.Action.PERMISSIONS_CHANGED);
+	}
+
+	/** Return a detached immutable snapshot of this subject's stored permissions and direct parents. */
+	public PermissionSubjectSnapshot snapshot() {
+		Map<String, List<String>> permissionCopy = new HashMap<>();
+		for (Map.Entry<String, List<String>> entry : getAllPermissions().entrySet()) {
+			permissionCopy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+		}
+		Map<String, List<String>> parentCopy = new HashMap<>();
+		for (String world : getData().getWorlds()) {
+			parentCopy.put(world, new ArrayList<>(getData().getParents(world)));
+		}
+		parentCopy.put(null, new ArrayList<>(getData().getParents(null)));
+		return new PermissionSubjectSnapshot(new PermissionSubjectRef(
+				getType() == Type.USER ? PermissionSubjectRef.Type.USER : PermissionSubjectRef.Type.GROUP,
+				getIdentifier()), permissionCopy, parentCopy, getData().getOptionsMap(), getContextualPermissions());
 	}
 
 	/**
@@ -775,6 +831,87 @@ public abstract class PermissionEntity {
 		}
 
 		return null;
+	}
+
+	private static final class PermissionMatch {
+		private final String expression;
+		private final PermissionSubjectRef source;
+		private PermissionMatch(String expression, PermissionSubjectRef source) {
+			this.expression = expression;
+			this.source = source;
+		}
+	}
+
+	/** Context-specific entries have precedence over the legacy world-only data. */
+	private PermissionMatch findContextualMatch(final String permission, final PermissionContext context) {
+		return new HierarchyTraverser<PermissionMatch>(this, context.getWorld()) {
+			@Override
+			protected PermissionMatch fetchLocal(PermissionEntity entity, String localWorld) {
+				if (!(entity.getData() instanceof ContextualPermissionsData)) return null;
+				Map<PermissionContext, List<String>> stored = ((ContextualPermissionsData) entity.getData()).getContextualPermissions();
+				List<Map.Entry<PermissionContext, List<String>>> matching = new ArrayList<>();
+				PermissionContext localContext = context.without("world");
+				if (localWorld != null) localContext = localContext.with("world", localWorld);
+				for (Map.Entry<PermissionContext, List<String>> entry : stored.entrySet()) {
+					String scopedWorld = entry.getKey().getWorld();
+					if ((scopedWorld == null && localWorld != null)
+							|| (scopedWorld != null && !scopedWorld.equals(localWorld))) continue;
+					if (localContext.matches(entry.getKey())) matching.add(entry);
+				}
+				Collections.sort(matching, new Comparator<Map.Entry<PermissionContext, List<String>>>() {
+					@Override public int compare(Map.Entry<PermissionContext, List<String>> left,
+							Map.Entry<PermissionContext, List<String>> right) {
+						int specificity = right.getKey().asMap().size() - left.getKey().asMap().size();
+						return specificity != 0 ? specificity : left.getKey().toStorageKey().compareTo(right.getKey().toStorageKey());
+					}
+				});
+				for (Map.Entry<PermissionContext, List<String>> entry : matching) {
+					for (String expression : entry.getValue()) {
+						if (expression.startsWith(NON_INHERITABLE_PREFIX)
+								&& !PermissionEntity.this.getParents(localWorld).contains(entity)) continue;
+						List<String> expanded = new ArrayList<>();
+						expanded.add(expression);
+						entity.getInheritedChildPermissions(expression, expanded);
+						for (String candidate : expanded) {
+							if (isMatches(candidate, permission, true)) {
+								return new PermissionMatch(candidate, new PermissionSubjectRef(entity.getType() == Type.USER
+										? PermissionSubjectRef.Type.USER : PermissionSubjectRef.Type.GROUP, entity.getIdentifier()));
+							}
+						}
+					}
+				}
+				return null;
+			}
+		}.traverse();
+	}
+
+	/** Finds the entity that contributed the expression selected by the normal permission traversal. */
+	private PermissionSubjectRef findPermissionSource(final String permission, final String world, final String selectedExpression) {
+		if (selectedExpression == null) return null;
+		return new HierarchyTraverser<PermissionSubjectRef>(this, world) {
+			@Override
+			protected PermissionSubjectRef fetchLocal(PermissionEntity entity, String localWorld) {
+				List<String> expressions = new ArrayList<>();
+				expressions.addAll(entity.getOwnPermissions(localWorld));
+				expressions.addAll(entity.getTimedPermissions(localWorld));
+				for (String expression : expressions) {
+					if (expression.startsWith(NON_INHERITABLE_PREFIX)
+							&& !PermissionEntity.this.getParents(localWorld).contains(entity)) {
+						continue;
+					}
+					List<String> expanded = new ArrayList<>();
+					expanded.add(expression);
+					entity.getInheritedChildPermissions(expression, expanded);
+					for (String candidate : expanded) {
+						if (selectedExpression.equals(candidate) && isMatches(candidate, permission, true)) {
+							return new PermissionSubjectRef(entity.getType() == Type.USER
+									? PermissionSubjectRef.Type.USER : PermissionSubjectRef.Type.GROUP, entity.getIdentifier());
+						}
+					}
+				}
+				return null;
+			}
+		}.traverse();
 	}
 
 	/**

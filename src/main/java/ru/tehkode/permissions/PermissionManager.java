@@ -27,6 +27,18 @@ import ru.tehkode.permissions.bukkit.PermissionsExConfig;
 import ru.tehkode.permissions.events.PermissionEvent;
 import ru.tehkode.permissions.events.PermissionSystemEvent;
 import ru.tehkode.permissions.exceptions.PermissionBackendException;
+import ru.tehkode.permissions.api.PermissionCheck;
+import ru.tehkode.permissions.api.PermissionCheckListener;
+import ru.tehkode.permissions.api.PermissionContext;
+import ru.tehkode.permissions.api.PermissionQuery;
+import ru.tehkode.permissions.api.PermissionSubjectsQuery;
+import ru.tehkode.permissions.api.PermissionSubjectRef;
+import ru.tehkode.permissions.api.PermissionSubjectSnapshot;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Future;
+import java.util.concurrent.ExecutorService;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -50,6 +62,8 @@ public class PermissionManager {
 	private final NativeInterface nativeI;
 	private final Logger logger;
 	protected ScheduledExecutorService executor;
+	private ExecutorService asyncExecutor;
+	private final List<PermissionCheckListener> permissionCheckListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, ScheduledFuture<?>> clearTimedGroupsTasks = new HashMap<>();
 	protected boolean debugMode = false;
 	protected boolean allowOps = false;
@@ -64,6 +78,7 @@ public class PermissionManager {
 		this.debugMode = config.isDebug();
 		this.allowOps = config.allowOps();
 		this.userAddGroupsLast = config.userAddGroupsLast();
+		this.asyncExecutor = Executors.newFixedThreadPool(2);
 		this.initBackend();
 	}
 
@@ -106,14 +121,81 @@ public class PermissionManager {
 		return this.has(player.getUniqueId(), permission, player.getWorld().getName());
 	}
 
-	/**
-	 * Check if player has specified permission in world
-	 *
-	 * @param player     player object
-	 * @param permission permission as string to check against
-	 * @param world      world's name as string
-	 * @return true on success false otherwise
-	 */
+	/** Register an observer for diagnostic permission decisions. */
+	public void addPermissionCheckListener(PermissionCheckListener listener) {
+		if (listener == null) throw new IllegalArgumentException("Listener must not be null");
+		permissionCheckListeners.add(listener);
+	}
+
+	public void removePermissionCheckListener(PermissionCheckListener listener) {
+		permissionCheckListeners.remove(listener);
+	}
+
+	public boolean isPermissionCheckObserved() {
+		return !permissionCheckListeners.isEmpty();
+	}
+
+	public void notifyPermissionCheck(PermissionCheck check) {
+		for (PermissionCheckListener listener : permissionCheckListeners) {
+			try {
+				listener.onPermissionCheck(check);
+			} catch (RuntimeException e) {
+				logger.warning("Permission-check listener failed: " + e.getMessage());
+			}
+		}
+	}
+
+	/** Resolve a stable typed subject reference using the legacy entity caches. */
+	public PermissionEntity getSubject(PermissionSubjectRef subject) {
+		if (subject == null) return null;
+		return subject.getType() == PermissionSubjectRef.Type.USER
+				? getUser(subject.getIdentifier()) : getGroup(subject.getIdentifier());
+	}
+
+	public PermissionSubjectSnapshot getSubjectSnapshot(PermissionSubjectRef subject) {
+		PermissionEntity entity = getSubject(subject);
+		return entity == null ? null : entity.snapshot();
+	}
+
+	public PermissionQuery query(PermissionSubjectRef subject) {
+		return new PermissionQuery(this, subject);
+	}
+
+	/** Start a fluent query over user and group identifiers known to the backend. */
+	public PermissionSubjectsQuery querySubjects() {
+		return new PermissionSubjectsQuery(this);
+	}
+
+	/** Submit a read operation to the API worker pool; compatible with Java 7. */
+	public Future<Boolean> hasAsync(final String userName, final String permission, final String world) {
+		return asyncExecutor.submit(new Callable<Boolean>() {
+			@Override public Boolean call() { return has(userName, permission, world); }
+		});
+	}
+
+	public Future<Boolean> hasAsync(final UUID userId, final String permission, final String world) {
+		return asyncExecutor.submit(new Callable<Boolean>() {
+			@Override public Boolean call() { return has(userId, permission, world); }
+		});
+	}
+
+	public Future<Boolean> hasAsync(final PermissionSubjectRef subject, final String permission,
+			final PermissionContext context) {
+		return asyncExecutor.submit(new Callable<Boolean>() {
+			@Override public Boolean call() {
+				PermissionEntity entity = getSubject(subject);
+				return entity != null && entity.hasInContext(permission, context);
+			}
+		});
+	}
+
+	public Future<PermissionSubjectSnapshot> getSubjectSnapshotAsync(final PermissionSubjectRef subject) {
+		return asyncExecutor.submit(new Callable<PermissionSubjectSnapshot>() {
+			@Override public PermissionSubjectSnapshot call() { return getSubjectSnapshot(subject); }
+		});
+	}
+
+	/** Check whether a player has a permission in the named world. */
 	public boolean has(Player player, String permission, String world) {
 		return this.has(player.getUniqueId(), permission, world);
 	}
@@ -671,6 +753,10 @@ public class PermissionManager {
 		}
 		executor.shutdown();
 		executor = null;
+		if (asyncExecutor != null) {
+			asyncExecutor.shutdown();
+			asyncExecutor = null;
+		}
 	}
 
 	public void initTimer() {

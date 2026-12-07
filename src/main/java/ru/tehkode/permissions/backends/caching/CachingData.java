@@ -1,6 +1,8 @@
 package ru.tehkode.permissions.backends.caching;
 
 import ru.tehkode.permissions.PermissionsData;
+import ru.tehkode.permissions.ContextualPermissionsData;
+import ru.tehkode.permissions.api.PermissionContext;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,10 +16,11 @@ import java.util.concurrent.Executor;
 /**
  * Data backend implementing a simple cache
  */
-public abstract class CachingData implements PermissionsData {
+public abstract class CachingData implements ContextualPermissionsData {
 	private final Executor executor;
 	protected final Object lock;
 	private Map<String, List<String>> permissions;
+	private Map<PermissionContext, List<String>> contextualPermissions;
 	private Map<String, Map<String, String>> options;
 	private Map<String, List<String>> parents;
 	private volatile Set<String> worlds;
@@ -46,6 +49,49 @@ public abstract class CachingData implements PermissionsData {
 		}
 	}
 
+	protected void loadContextualPermissions() {
+		synchronized (lock) {
+			contextualPermissions = new HashMap<>();
+			if (getBackingData() instanceof ContextualPermissionsData) {
+				for (Map.Entry<PermissionContext, List<String>> entry :
+						((ContextualPermissionsData) getBackingData()).getContextualPermissions().entrySet()) {
+					contextualPermissions.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+				}
+			}
+		}
+	}
+
+	@Override
+	public Map<PermissionContext, List<String>> getContextualPermissions() {
+		synchronized (lock) {
+			if (contextualPermissions == null) loadContextualPermissions();
+			Map<PermissionContext, List<String>> copy = new HashMap<>();
+			for (Map.Entry<PermissionContext, List<String>> entry : contextualPermissions.entrySet()) {
+				copy.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
+			}
+			return Collections.unmodifiableMap(copy);
+		}
+	}
+
+	@Override
+	public void setContextualPermissions(final PermissionContext context, List<String> permissions) {
+		if (context == null) throw new IllegalArgumentException("Context must not be null");
+		if (!(getBackingData() instanceof ContextualPermissionsData)) {
+			throw new UnsupportedOperationException("Backing data does not support contextual permissions");
+		}
+		final List<String> safePermissions = permissions == null ? null : new ArrayList<>(permissions);
+		synchronized (lock) {
+			if (contextualPermissions == null) loadContextualPermissions();
+			if (safePermissions == null || safePermissions.isEmpty()) contextualPermissions.remove(context);
+			else contextualPermissions.put(context, safePermissions);
+		}
+		execute(new Runnable() {
+			@Override public void run() {
+				((ContextualPermissionsData) getBackingData()).setContextualPermissions(context, safePermissions);
+			}
+		});
+	}
+
 	protected void loadOptions() {
 		synchronized (lock) {
 			this.options = new HashMap<>();
@@ -64,6 +110,7 @@ public abstract class CachingData implements PermissionsData {
 	protected void clearCache() {
 		synchronized (lock) {
 			permissions = null;
+			contextualPermissions = null;
 			options = null;
 			parents = null;
 			clearWorldsCache();
@@ -75,6 +122,7 @@ public abstract class CachingData implements PermissionsData {
 		synchronized (lock) {
 			getBackingData().load();
 			loadInheritance();
+			loadContextualPermissions();
 			loadOptions();
 			loadPermissions();
 		}
