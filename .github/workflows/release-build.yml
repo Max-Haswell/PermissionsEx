@@ -97,4 +97,4 @@ jobs:
           gh release create "$TAG" "target/PermissionsEx-${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
             --title "PermissionsEx ${RELEASE_VERSION}" \
-            --notes "Stable build with HaswellCore/LWC compatibility updates, timed-group parsing, SQLite migration and YAML-save fixes, and synchronized permission caches."
+            --notes "Stable build with HaswellCore/LWC compatibility updates, timed-group parsing, SQLite migration and YAML-save fixes, synchronized permission caches, context-aware permissions for file and SQL backends, immutable subject snapshots, permission diagnostics, Java 7-compatible async APIs, fluent subject queries, and backend factories."
