@@ -1,6 +1,8 @@
 package ru.tehkode.permissions.bukkit;
 
-import com.zachsthings.netevents.NetEventsPlugin;
+import org.bukkit.plugin.Plugin;
+
+import java.lang.reflect.Method;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -16,16 +18,26 @@ import ru.tehkode.permissions.exceptions.PermissionBackendException;
 * Listener for events from the NetEvents plugin
 */
 public class RemoteEventListener implements Listener {
-	private final NetEventsPlugin netEvents;
+	private final Plugin netEvents;
 	private final PermissionManager manager;
 
-	public RemoteEventListener(NetEventsPlugin netEvents, PermissionManager manager) {
+	public RemoteEventListener(Plugin netEvents, PermissionManager manager) {
 		this.netEvents = netEvents;
 		this.manager = manager;
 	}
 
 	public boolean isLocal(PermissionEvent event) {
-		return netEvents == null || event.getSourceUUID().equals(netEvents.getServerUUID());
+		if (netEvents == null) {
+			return true;
+		}
+		try {
+			Method getServerUUID = netEvents.getClass().getMethod("getServerUUID");
+			return event.getSourceUUID().equals(getServerUUID.invoke(netEvents));
+		} catch (Exception e) {
+			// NetEvents is optional. If its API is unavailable, do not let an
+			// integration failure break normal permission event handling.
+			return true;
+		}
 	}
 
 	@EventHandler(priority = EventPriority.LOWEST)

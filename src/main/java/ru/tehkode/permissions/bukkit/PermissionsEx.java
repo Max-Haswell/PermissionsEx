@@ -24,7 +24,6 @@ import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
-import com.zachsthings.netevents.NetEventsPlugin;
 import net.gravitydevelopment.updater.Updater;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
@@ -68,7 +67,7 @@ public class PermissionsEx extends JavaPlugin implements NativeInterface {
 	private PermissionsExConfig config;
 	protected SuperpermsListener superms;
 	private RegexPermissions regexPerms;
-	private NetEventsPlugin netEvents;
+	private Plugin netEvents;
 	private boolean errored = false;
 	private static PermissionsEx instance;
 	{
@@ -257,9 +256,8 @@ public class PermissionsEx extends JavaPlugin implements NativeInterface {
 			if (getConfiguration().useNetEvents()) {
 				Plugin netEventsPlugin = getServer().getPluginManager().getPlugin("NetEvents");
 				if (netEventsPlugin != null && netEventsPlugin.isEnabled()) {
-					NetEventsPlugin netEvents = (NetEventsPlugin) netEventsPlugin;
-					getServer().getPluginManager().registerEvents(new RemoteEventListener(netEvents, permissionsManager), this);
-					this.netEvents = netEvents;
+					getServer().getPluginManager().registerEvents(new RemoteEventListener(netEventsPlugin, permissionsManager), this);
+					this.netEvents = netEventsPlugin;
 				}
 			}
 		} catch (PermissionBackendException e) {
@@ -370,16 +368,29 @@ public class PermissionsEx extends JavaPlugin implements NativeInterface {
 
 	@Override
 	public UUID getServerUUID() {
-		return netEvents == null ? null : netEvents.getServerUUID();
+		if (netEvents == null) {
+			return null;
+		}
+		try {
+			Object serverUUID = netEvents.getClass().getMethod("getServerUUID").invoke(netEvents);
+			return serverUUID instanceof UUID ? (UUID) serverUUID : null;
+		} catch (Exception e) {
+			getLogger().log(Level.WARNING, "Unable to read server UUID from NetEvents", e);
+			return null;
+		}
 	}
 
 	@Override
 	public void callEvent(PermissionEvent event) {
 		if (netEvents != null) {
-			netEvents.callEvent(event);
-		} else {
-			getServer().getPluginManager().callEvent(event);
+			try {
+				netEvents.getClass().getMethod("callEvent", org.bukkit.event.Event.class).invoke(netEvents, event);
+				return;
+			} catch (Exception e) {
+				getLogger().log(Level.WARNING, "Unable to forward event through NetEvents; dispatching locally", e);
+			}
 		}
+		getServer().getPluginManager().callEvent(event);
 	}
 
 	public static boolean isAvailable() {
