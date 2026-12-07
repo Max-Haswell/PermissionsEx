@@ -32,12 +32,12 @@ import ru.tehkode.permissions.exceptions.PermissionBackendException;
 import ru.tehkode.utils.StringUtils;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
 import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -555,7 +555,13 @@ public class SQLBackend extends PermissionBackend {
 		File source = new File(path);
 		File backup = new File(getManager().getConfiguration().getBasedir(),
 				getConfig().getName() + "-backup." + getSchemaVersion() + ".sqlite.bak");
-		Files.copy(source.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		try (InputStream input = new FileInputStream(source); FileOutputStream output = new FileOutputStream(backup)) {
+			byte[] buffer = new byte[8192];
+			int count;
+			while ((count = input.read(buffer)) != -1) {
+				output.write(buffer, 0, count);
+			}
+		}
 	}
 
 	@Override
