@@ -1,9 +1,9 @@
 PermissionsEx is a powerful permissions plugin for Bukkit powered servers
 
-For instructions use https://github.com/PEXPlugins/PermissionsEx/wiki
+For general instructions use https://github.com/PEXPlugins/PermissionsEx/wiki. For the current `config.yml` options, the difference between Bukkit's configuration files and PermissionsEx storage, and a MySQL example, see [the configuration guide](docs/configuration.md).
 
-## Automated stable builds
+## Automated stable releases
 
-GitHub Actions builds the plugin on every push and pull request. Each build uses a unique, stable version (`1.23.6`, `1.23.7`, …; no `-SNAPSHOT` or prerelease suffix) and uploads the shaded plugin JAR as a workflow artifact. Download it from the corresponding run under **Actions → Release build → Artifacts**. The build number starts after the current `1.23.5` version and increases with each workflow run.
+GitHub Actions verifies the plugin on pushes and pull requests. A successful push to a release branch configured in `.github/workflows/release-build.yml` automatically publishes a GitHub Release with the next `STABLE-x.y.z` version and a JAR named `PermissionsEx-vx.y.z.jar`. Release notes are generated in Russian; each change starts with a clickable link to its source commit. Pull requests are built and verified but do not publish releases.
 
-These are downloadable CI artifacts, not GitHub Releases or tags.
+Browse or download releases from [GitHub Releases](https://github.com/Max-Haswell/PermissionsEx/releases).
