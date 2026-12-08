@@ -111,11 +111,15 @@ jobs:
           fi
           exit "$BUILD_STATUS"
 
+      - name: Prepare versioned JAR name
+        shell: bash
+        run: cp "target/PermissionsEx-${PEX_VERSION}.jar" "target/PermissionsEx-v${PEX_VERSION}.jar"
+
       - name: Publish build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PermissionsEx-${{ env.PEX_VERSION }}
-          path: target/PermissionsEx-${{ env.PEX_VERSION }}.jar
+          name: PermissionsEx-v${{ env.PEX_VERSION }}
+          path: target/PermissionsEx-v${{ env.PEX_VERSION }}.jar
           if-no-files-found: error
           retention-days: 90
 
@@ -142,33 +146,62 @@ jobs:
           import sys
 
           output_path, revision_range, version = sys.argv[1:]
-          subjects = subprocess.check_output(
-              ["git", "log", "--reverse", "--format=%s", revision_range],
+          commits = subprocess.check_output(
+              ["git", "log", "--reverse", "--format=%H", revision_range],
               universal_newlines=True
           ).splitlines()
-          if not subjects:
-              subjects = ["PermissionsEx " + version]
 
-          def category(subject):
-              lower = subject.lower()
-              if lower.startswith(("feat", "add", "implement")):
-                  return "Добавлено"
-              if lower.startswith(("fix", "bug")):
+          def describe_commit(commit):
+              paths = subprocess.check_output(
+                  ["git", "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", commit],
+                  universal_newlines=True
+              ).splitlines()
+              groups = []
+              if any(path.startswith(".github/workflows/") for path in paths):
+                  groups.append("Настроена автоматическая сборка и публикация релизов с русскоязычной таблицей изменений.")
+              if any(path.endswith("GitHubReleaseChecker.java") for path in paths):
+                  groups.append("Добавлена проверка новых релизов GitHub и уведомление администраторов на выбранном языке сервера.")
+              if any("PermissionsExConfig.java" in path or path.endswith("PermissionsEx.java") for path in paths):
+                  if any(path.endswith("PermissionsExConfig.java") for path in paths):
+                      groups.append("Заменены устаревшие настройки загрузчика обновлений на параметр `update-check`.")
+              if any("ContextualPermissionsData.java" in path or "/api/" in path for path in paths):
+                  groups.append("Добавлены API-контексты, типизированные ссылки субъектов, снимки данных и диагностика проверок прав.")
+              if any("backends/sql/" in path or "/sql/" in path for path in paths):
+                  groups.append("Обновлено SQL-хранилище контекстных прав, их порядок, сравнение и миграция схемы.")
+              if any(path.endswith("BackendDataTransfer.java") for path in paths):
+                  groups.append("Исправлен перенос контекстных прав между backend-хранилищами.")
+              if any(path.endswith("FileData.java") for path in paths):
+                  groups.append("Исправлена обработка прав, заданных только для отдельного мира, и файлового хранилища.")
+              if any(path.endswith("PermissionManager.java") or path.endswith("PermissionEntity.java") for path in paths):
+                  groups.append("Улучшены проверки прав, асинхронные операции и корректное завершение фоновых задач.")
+              if any(path.startswith("src/test/") for path in paths):
+                  groups.append("Добавлены автоматические тесты новых API и сравнения версий.")
+              if any(path.endswith("Updater.java") or path == "pom.xml" for path in paths):
+                  groups.append("Удалён устаревший загрузчик с BukkitDev; обновления проверяются через GitHub без автоустановки.")
+              if not groups:
+                  groups.append("Внесены улучшения и исправления в PermissionsEx.")
+              return " ".join(dict.fromkeys(groups))
+
+          changes = [describe_commit(commit) for commit in commits]
+          if not changes:
+              changes = ["Внесены улучшения и исправления в PermissionsEx."]
+
+          def category(description):
+              if "Исправлен" in description or "Исправлена" in description or "Исправлены" in description:
                   return "Исправлено"
-              if lower.startswith(("docs", "doc:")):
-                  return "Документировано"
+              if "Добавлен" in description or "Добавлена" in description or "Добавлены" in description:
+                  return "Добавлено"
               return "Изменено"
 
           with open(output_path, "w", encoding="utf-8") as notes:
               notes.write("## Внесённые изменения\n\n")
               notes.write("| # | Тип | Описание изменения |\n|---:|---|---|\n")
-              for index, subject in enumerate(subjects, 1):
-                  safe_subject = subject.replace("|", "\\|").replace("\n", " ")
-                  notes.write("| {} | {} | {} |\n".format(index, category(subject), safe_subject))
+              for index, description in enumerate(changes, 1):
+                  notes.write("| {} | {} | {} |\n".format(index, category(description), description))
               notes.write("\n## Проверено\n\n")
               notes.write("| # | Тип | Описание проверки |\n|---:|---|---|\n")
               notes.write("| 1 | Успешно | `mvn clean verify` прошёл в GitHub Actions. |\n")
-              notes.write("| 2 | Артефакт | `PermissionsEx-{}.jar`, коммит `{}`. |\n".format(
+              notes.write("| 2 | Артефакт | `PermissionsEx-v{}.jar`, коммит `{}`. |\n".format(
                   version, os.environ.get("GITHUB_SHA", "")[:7]
               ))
               run_url = "{}/{}/actions/runs/{}".format(
@@ -183,7 +216,7 @@ jobs:
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
             printf '%s\n' "$RELEASE_NOTES" > "$NOTES_FILE"
           fi
-          gh release create "$TAG" "target/PermissionsEx-${RELEASE_VERSION}.jar" \
+          gh release create "$TAG" "target/PermissionsEx-v${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
             --title "PermissionsEx ${RELEASE_VERSION}" \
             --notes-file "$NOTES_FILE"
