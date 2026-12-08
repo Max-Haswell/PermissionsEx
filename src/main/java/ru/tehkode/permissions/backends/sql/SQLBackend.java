@@ -56,7 +56,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * @author code
  */
 public class SQLBackend extends PermissionBackend {
-	protected Map<String, List<String>> worldInheritanceCache = new HashMap<>();
+	protected Map<String, List<String>> worldInheritanceCache = new java.util.concurrent.ConcurrentHashMap<>();
 	private final AtomicReference<Set<String>> userNamesCache = new AtomicReference<>(), groupNamesCache = new AtomicReference<>();
 	private Map<String, Object> tableNames;
 	private SQLQueryCache queryCache;
@@ -345,6 +345,19 @@ public class SQLBackend extends PermissionBackend {
 		updateNameCache(ref, data);
 	}
 
+	void removeNameFromCache(SQLData data) {
+		switch (data.getType()) {
+			case USER:
+				userNamesCache.set(null);
+				break;
+			case GROUP:
+				groupNamesCache.set(null);
+				break;
+			default:
+				break;
+		}
+	}
+
 	/**
 	 * Gets the names of known entities of the give type, returning cached values if possible
 	 *
@@ -376,7 +389,7 @@ public class SQLBackend extends PermissionBackend {
 			ResultSet res = conn.prepAndBind("entity.exists", userName, SQLData.Type.USER.ordinal()).executeQuery();
 			return res.next();
 		} catch (SQLException | IOException e) {
-			return false;
+			throw new RuntimeException("Unable to check SQL user existence", e);
 		}
 	}
 
@@ -386,7 +399,7 @@ public class SQLBackend extends PermissionBackend {
 			ResultSet res = conn.prepAndBind("entity.exists", group, SQLData.Type.GROUP.ordinal()).executeQuery();
 			return res.next();
 		} catch (SQLException | IOException e) {
-			return false;
+			throw new RuntimeException("Unable to check SQL group existence", e);
 		}
 	}
 
@@ -460,9 +473,14 @@ public class SQLBackend extends PermissionBackend {
 
 	protected final void deployTables() throws PermissionBackendException {
 		try (SQLConnection conn = getSQL()) {
-			if (conn.hasTable("{permissions}") && conn.hasTable("{permissions_entity}") && conn.hasTable("{permissions_inheritance}")) {
+			boolean hasPermissions = conn.hasTable("{permissions}");
+			boolean hasEntities = conn.hasTable("{permissions_entity}");
+			boolean hasInheritance = conn.hasTable("{permissions_inheritance}");
+			boolean hasContextualPermissions = conn.hasTable("{permissions_context}");
+			if (hasPermissions && hasEntities && hasInheritance) {
 				return;
 			}
+			boolean hasExistingSchema = hasPermissions || hasEntities || hasInheritance || hasContextualPermissions;
 			InputStream databaseDumpStream = getClass().getResourceAsStream("/sql/" + dbDriver + "/deploy.sql");
 
 			if (databaseDumpStream == null) {
@@ -471,7 +489,11 @@ public class SQLBackend extends PermissionBackend {
 
 			getLogger().info("Deploying default database scheme");
 			executeStream(conn, databaseDumpStream);
-			setSchemaVersion(getLatestSchemaVersion());
+			// The bundled schema is current; skip legacy migrations only when the
+			// database was genuinely empty. Partial existing schemas still need migration.
+			if (!hasExistingSchema) {
+				setSchemaVersion(getLatestSchemaVersion());
+			}
 		} catch (Exception e) {
 			throw new PermissionBackendException("Deploying of default data failed. Please initialize database manually using " + dbDriver + ".sql", e);
 		}
@@ -521,8 +543,8 @@ public class SQLBackend extends PermissionBackend {
 				}
 			}
 			return Collections.unmodifiableMap(ret);
-		} catch (SQLException |IOException e) {
-			return Collections.unmodifiableMap(worldInheritanceCache);
+		} catch (SQLException | IOException e) {
+			throw new RuntimeException("Unable to read world inheritance from SQL backend", e);
 		}
 	}
 
@@ -532,17 +554,18 @@ public class SQLBackend extends PermissionBackend {
 			return;
 		}
 
+		final List<String> safeParentWorlds = Collections.unmodifiableList(new ArrayList<>(parentWorlds));
 		try (SQLConnection conn = getSQL()) {
 			conn.prepAndBind("DELETE FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ?", worldName, SQLData.Type.WORLD.ordinal()).execute();
 
 			PreparedStatement statement = conn.prepAndBind("INSERT INTO `{permissions_inheritance}` (`child`, `parent`, `type`) VALUES (?, ?, ?)", worldName, "toset", SQLData.Type.WORLD.ordinal());
-			for (String parentWorld : parentWorlds) {
+			for (String parentWorld : safeParentWorlds) {
 				statement.setString(2, parentWorld);
 				statement.addBatch();
 			}
 			statement.executeBatch();
 
-			this.worldInheritanceCache.put(worldName, parentWorlds);
+			this.worldInheritanceCache.put(worldName, safeParentWorlds);
 
 		} catch (SQLException | IOException e) {
 			throw new RuntimeException(e);

@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 import org.bukkit.Bukkit;
 import org.bukkit.permissions.Permission;
@@ -49,6 +50,7 @@ public abstract class PermissionEntity {
 	private String name;
 	protected Map<String, List<String>> timedPermissions = new ConcurrentHashMap<>();
 	protected Map<String, Long> timedPermissionsTime = new ConcurrentHashMap<>();
+	private final ConcurrentMap<String, TimerTask> timedPermissionTasks = new ConcurrentHashMap<>();
 	protected boolean debugMode = false;
 
 	public PermissionEntity(String name, PermissionManager manager) {
@@ -298,7 +300,13 @@ public abstract class PermissionEntity {
 	 */
 	public Map<String, List<String>> getAllPermissions() {
 		Map<String, List<String>> ret = new HashMap<>(getData().getPermissionsMap());
-		for (Map.Entry<String, List<String>> timedEnt : timedPermissions.entrySet()) {
+		Map<String, List<String>> timedSnapshot = new HashMap<>();
+		synchronized (timedPermissions) {
+			for (Map.Entry<String, List<String>> entry : timedPermissions.entrySet()) {
+				timedSnapshot.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+			}
+		}
+		for (Map.Entry<String, List<String>> timedEnt : timedSnapshot.entrySet()) {
 			String worldKey = timedEnt.getKey().isEmpty() ? null : timedEnt.getKey();
 			List<String> addTo = new LinkedList<>();
 			addTo.addAll(timedEnt.getValue());
@@ -695,12 +703,15 @@ public abstract class PermissionEntity {
 		if (world == null) {
 			world = "";
 		}
-
-		if (!this.timedPermissions.containsKey(world)) {
-			return Collections.emptyList();
+		synchronized (timedPermissions) {
+			List<String> permissions = timedPermissions.get(world);
+			return permissions == null ? Collections.<String>emptyList()
+					: Collections.unmodifiableList(new ArrayList<>(permissions));
 		}
+	}
 
-		return Collections.unmodifiableList(this.timedPermissions.get(world));
+	private String timedPermissionKey(String world, String permission) {
+		return world.length() + ":" + world + permission;
 	}
 
 	/**
@@ -711,15 +722,9 @@ public abstract class PermissionEntity {
 	 * @return remaining lifetime in seconds of timed permission. 0 if permission is transient
 	 */
 	public int getTimedPermissionLifetime(String permission, String world) {
-		if (world == null) {
-			world = "";
-		}
-
-		if (!this.timedPermissionsTime.containsKey(world + ":" + permission)) {
-			return 0;
-		}
-
-		return (int) (this.timedPermissionsTime.get(world + ":" + permission) - (System.currentTimeMillis() / 1000L));
+		String key = timedPermissionKey(world == null ? "" : world, permission);
+		Long expiresAt = timedPermissionsTime.get(key);
+		return expiresAt == null ? 0 : (int) (expiresAt - (System.currentTimeMillis() / 1000L));
 	}
 
 	/**
@@ -730,30 +735,34 @@ public abstract class PermissionEntity {
 	 * @param lifeTime   Lifetime of permission in seconds. 0 for transient permission (world disappear only after server reload)
 	 */
 	public void addTimedPermission(final String permission, String world, int lifeTime) {
-		if (world == null) {
-			world = "";
+		final String finalWorld = world == null ? "" : world;
+		final String key = timedPermissionKey(finalWorld, permission);
+		TimerTask previousTask = timedPermissionTasks.remove(key);
+		if (previousTask != null) previousTask.cancel();
+		timedPermissionsTime.remove(key);
+
+		synchronized (timedPermissions) {
+			List<String> permissions = timedPermissions.get(finalWorld);
+			if (permissions == null) {
+				permissions = new LinkedList<>();
+				timedPermissions.put(finalWorld, permissions);
+			}
+			while (permissions.remove(permission)) { /* replace any previous instance */ }
+			permissions.add(permission);
 		}
-
-		if (!this.timedPermissions.containsKey(world)) {
-			this.timedPermissions.put(world, new LinkedList<String>());
-		}
-
-		this.timedPermissions.get(world).add(permission);
-
-		final String finalWorld = world;
 
 		if (lifeTime > 0) {
-			TimerTask task = new TimerTask() {
-
+			final TimerTask task = new TimerTask() {
 				@Override
 				public void run() {
-					removeTimedPermission(permission, finalWorld);
+					if (timedPermissionTasks.remove(key, this)) {
+						removeTimedPermission(permission, finalWorld);
+					}
 				}
 			};
-
-			this.manager.registerTask(task, lifeTime);
-
-			this.timedPermissionsTime.put(world + ":" + permission, (System.currentTimeMillis() / 1000L) + lifeTime);
+			timedPermissionTasks.put(key, task);
+			timedPermissionsTime.put(key, (System.currentTimeMillis() / 1000L) + lifeTime);
+			manager.registerTask(task, lifeTime);
 		}
 
 		clearCache();
@@ -767,16 +776,19 @@ public abstract class PermissionEntity {
 	 * @param world
 	 */
 	public void removeTimedPermission(String permission, String world) {
-		if (world == null) {
-			world = "";
+		String normalizedWorld = world == null ? "" : world;
+		String key = timedPermissionKey(normalizedWorld, permission);
+		TimerTask task = timedPermissionTasks.remove(key);
+		if (task != null) task.cancel();
+		boolean removed = timedPermissionsTime.remove(key) != null || task != null;
+		synchronized (timedPermissions) {
+			List<String> permissions = timedPermissions.get(normalizedWorld);
+			if (permissions != null) {
+				while (permissions.remove(permission)) removed = true;
+				if (permissions.isEmpty()) timedPermissions.remove(normalizedWorld);
+			}
 		}
-
-		if (!this.timedPermissions.containsKey(world)) {
-			return;
-		}
-
-		this.timedPermissions.get(world).remove(permission);
-		this.timedPermissionsTime.remove(world + ":" + permission);
+		if (!removed) return;
 
 		clearCache();
 		this.callEvent(PermissionEntityEvent.Action.PERMISSIONS_CHANGED);

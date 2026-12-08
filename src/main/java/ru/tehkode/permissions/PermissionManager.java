@@ -692,9 +692,17 @@ public class PermissionManager {
 	 */
 	public void setBackend(String backendName) throws PermissionBackendException {
 		synchronized (this) {
+			PermissionBackend previousBackend = this.backend;
 			this.clearCache();
 			this.backend = createBackend(backendName);
 			this.preloadGroups();
+			if (previousBackend != null && previousBackend != this.backend) {
+				try {
+					previousBackend.close();
+				} catch (PermissionBackendException e) {
+					logger.warning("Could not cleanly close the previous permissions backend: " + e.getMessage());
+				}
+			}
 		}
 
 		this.callEvent(PermissionSystemEvent.Action.BACKEND_CHANGED);

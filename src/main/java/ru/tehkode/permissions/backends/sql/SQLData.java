@@ -44,11 +44,16 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		try (SQLConnection conn = backend.getSQL()) {
 			conn.prepAndBind("entity.update", this.getIdentifier(), this.type.ordinal()).execute();
 		} catch (SQLException | IOException e) {
-			if (virtual.compareAndSet(true, false)) {
-				this.updateInfo();
+			// Another thread may have inserted this entity after our initial lookup.
+			// Re-read the row before deciding whether creation actually failed.
+			try {
+				fetchInfo();
+			} catch (RuntimeException lookupFailure) {
+				throw new RuntimeException(e);
 			}
-
-			throw new RuntimeException(e);
+			if (isVirtual()) {
+				throw new RuntimeException(e);
+			}
 		}
 
 		backend.updateNameCache(this);
@@ -333,19 +338,21 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 
 	@Override
 	public void remove() {
-		if (this.virtual.compareAndSet(false, true)) {
-			try (SQLConnection conn = backend.getSQL()) {
-				// clear inheritance info
-				conn.prepAndBind("entity.delete.inheritance", this.getIdentifier(), this.type.ordinal()).execute();
-				// clear permissions
-				conn.prepAndBind("entity.delete.permissions", this.getIdentifier(), this.type.ordinal()).execute();
-				conn.prepAndBind("entity.delete.contextual_permissions", this.getIdentifier(), this.type.ordinal()).execute();
-				// clear info
-				conn.prepAndBind("entity.delete.entity", this.getIdentifier(), this.type.ordinal()).execute();
-				backend.updateNameCache(this);
-			} catch (SQLException | IOException e) {
-				throw new RuntimeException(e);
-			}
+		if (this.isVirtual()) {
+			return;
+		}
+		try (SQLConnection conn = backend.getSQL()) {
+			// clear inheritance info
+			conn.prepAndBind("entity.delete.inheritance", this.getIdentifier(), this.type.ordinal()).execute();
+			// clear permissions
+			conn.prepAndBind("entity.delete.permissions", this.getIdentifier(), this.type.ordinal()).execute();
+			conn.prepAndBind("entity.delete.contextual_permissions", this.getIdentifier(), this.type.ordinal()).execute();
+			// clear info
+			conn.prepAndBind("entity.delete.entity", this.getIdentifier(), this.type.ordinal()).execute();
+			this.virtual.set(true);
+			backend.removeNameFromCache(this);
+		} catch (SQLException | IOException e) {
+			throw new RuntimeException(e);
 		}
 	}
 

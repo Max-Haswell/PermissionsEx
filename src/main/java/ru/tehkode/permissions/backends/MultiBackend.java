@@ -80,6 +80,24 @@ public class MultiBackend extends PermissionBackend {
 	}
 
 	@Override
+	public void close() throws PermissionBackendException {
+		PermissionBackendException failure = null;
+		for (PermissionBackend backend : backends) {
+			try {
+				backend.close();
+			} catch (PermissionBackendException e) {
+				if (failure == null) failure = e;
+			}
+		}
+		try {
+			super.close();
+		} catch (PermissionBackendException e) {
+			if (failure == null) failure = e;
+		}
+		if (failure != null) throw failure;
+	}
+
+	@Override
 	public PermissionsUserData getUserData(String userName) {
 		for (PermissionBackend backend : backends) {
 			if (backend.hasUser(userName)) {
@@ -159,9 +177,18 @@ public class MultiBackend extends PermissionBackend {
 
 	@Override
 	public Map<String, List<String>> getAllWorldInheritance() {
+		List<Map<String, List<String>>> inheritanceByBackend = new ArrayList<>();
+		for (PermissionBackend backend : backends) {
+			inheritanceByBackend.add(backend.getAllWorldInheritance());
+		}
+		return mergeWorldInheritance(inheritanceByBackend);
+	}
+
+	/** Merge from lowest to highest priority so the first configured backend wins. */
+	static Map<String, List<String>> mergeWorldInheritance(List<Map<String, List<String>>> inheritanceByBackend) {
 		Map<String, List<String>> ret = new HashMap<>();
-		for (int i = backends.size(); i >= 0; --i) {
-			ret.putAll(backends.get(i).getAllWorldInheritance());
+		for (int i = inheritanceByBackend.size() - 1; i >= 0; --i) {
+			ret.putAll(inheritanceByBackend.get(i));
 		}
 		return Collections.unmodifiableMap(ret);
 	}

@@ -19,32 +19,39 @@ public class BackendDataTransfer {
 	}
 
 	private static void transferBase(PermissionsData from, PermissionsData to) {
-		Map<PermissionContext, List<String>> contextual = null;
-		ContextualPermissionsData contextualTarget = null;
-		if (from instanceof ContextualPermissionsData) {
-			contextual = ((ContextualPermissionsData) from).getContextualPermissions();
-			if (!contextual.isEmpty() && !(to instanceof ContextualPermissionsData)) {
-				throw new IllegalStateException("Destination backend does not support contextual permissions");
-			}
-			if (to instanceof ContextualPermissionsData) contextualTarget = (ContextualPermissionsData) to;
+		Map<PermissionContext, List<String>> contextual = from instanceof ContextualPermissionsData
+				? ((ContextualPermissionsData) from).getContextualPermissions()
+				: java.util.Collections.<PermissionContext, List<String>>emptyMap();
+		ContextualPermissionsData contextualTarget = to instanceof ContextualPermissionsData
+				? (ContextualPermissionsData) to : null;
+		if (!contextual.isEmpty() && contextualTarget == null) {
+			throw new IllegalStateException("Destination backend does not support contextual permissions");
 		}
+
+		// Import semantics replace the destination state for this subject. Clear destination-only
+		// worlds/options/parents first so entries absent from the source are not left behind.
+		for (String world : to.getPermissionsMap().keySet()) {
+			to.setPermissions(java.util.Collections.<String>emptyList(), world);
+		}
+		for (Map.Entry<String, Map<String, String>> entry : to.getOptionsMap().entrySet()) {
+			for (String option : entry.getValue().keySet()) {
+				to.setOption(option, null, entry.getKey());
+			}
+		}
+		for (String world : to.getParentsMap().keySet()) {
+			to.setParents(java.util.Collections.<String>emptyList(), world);
+		}
+
 		for (Map.Entry<String, List<String>> entry : from.getPermissionsMap().entrySet()) {
 			to.setPermissions(entry.getValue(), entry.getKey());
 		}
-
 		for (Map.Entry<String, Map<String, String>> entry : from.getOptionsMap().entrySet()) {
 			for (Map.Entry<String, String> option : entry.getValue().entrySet()) {
 				to.setOption(option.getKey(), option.getValue(), entry.getKey());
 			}
 		}
-
-		to.setParents(from.getParents(null), null);
-		for (String world : from.getWorlds()) {
-			List<String> groups =  from.getParents(world);
-			if (groups == null || groups.isEmpty()) {
-				continue;
-			}
-			to.setParents(groups, world);
+		for (Map.Entry<String, List<String>> entry : from.getParentsMap().entrySet()) {
+			to.setParents(entry.getValue(), entry.getKey());
 		}
 
 		if (contextualTarget != null) {
