@@ -581,6 +581,7 @@ public class PermissionUser extends PermissionEntity {
 
 	protected void updateTimedGroups() {
 		long nextExpiration = Long.MAX_VALUE;
+		final long now = System.currentTimeMillis() / 1000L;
 		final Set<Map.Entry<String, String>> removeGroups = new HashSet<>();
 		for (Map.Entry<String, Map<String, String>> world : getAllOptions().entrySet()) {
 			for (Map.Entry<String, String> entry : world.getValue().entrySet()) {
@@ -596,7 +597,7 @@ public class PermissionUser extends PermissionEntity {
 								+ "' for user " + getIdentifier() + " (option " + entry.getKey() + ")");
 						continue;
 					}
-					if (groupLifetime > 0 && groupLifetime <= System.currentTimeMillis() / 1000) { // check for expiration
+					if (groupLifetime <= now) { // expired or invalid timestamps must not be rescheduled indefinitely
 						removeGroups.add(new AbstractMap.SimpleImmutableEntry<>(group, world.getKey()));
 				} else {
 					nextExpiration = Math.min(nextExpiration, groupLifetime);
