@@ -332,10 +332,14 @@ public abstract class CachingData implements ContextualPermissionsData {
 
 	@Override
 	public void remove() {
-		synchronized (lock) {
-			getBackingData().remove();
-			clearCache();
-		}
+		executeAndWait(new Callable<Void>() {
+			@Override
+			public Void call() {
+				getBackingData().remove();
+				clearCache();
+				return null;
+			}
+		});
 	}
 
 	@Override

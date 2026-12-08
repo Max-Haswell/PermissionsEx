@@ -178,7 +178,7 @@ public class FileBackend extends PermissionBackend {
 		if (world == null || world.isEmpty()) {
 			return;
 		}
-		final List<String> parentWorlds = new ArrayList<>(rawParentWorlds);
+		final List<String> parentWorlds = Collections.unmodifiableList(new ArrayList<>(rawParentWorlds));
 		worldInheritanceCache.put(world, parentWorlds);
 
 		getExecutor().execute(new Runnable() {

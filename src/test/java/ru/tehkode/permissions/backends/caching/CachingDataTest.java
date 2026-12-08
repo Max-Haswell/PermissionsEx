@@ -1,0 +1,96 @@
+package ru.tehkode.permissions.backends.caching;
+
+import org.junit.Test;
+import ru.tehkode.permissions.PermissionsUserData;
+
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+public class CachingDataTest {
+	@Test
+	public void removeRunsAfterEarlierQueuedWrites() throws Exception {
+		final List<String> operations = new ArrayList<>();
+		final QueuedExecutor executor = new QueuedExecutor();
+		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(
+				PermissionsUserData.class.getClassLoader(),
+				new Class<?>[] {PermissionsUserData.class},
+				new InvocationHandler() {
+					@Override
+					public Object invoke(Object proxy, Method method, Object[] args) {
+						if ("getOptionsMap".equals(method.getName())) {
+							return Collections.emptyMap();
+						}
+						if ("setOption".equals(method.getName())) {
+							operations.add("write");
+						return null;
+						}
+						if ("remove".equals(method.getName())) {
+							operations.add("remove");
+						return null;
+						}
+						throw new UnsupportedOperationException(method.getName());
+					}
+				});
+		final CachingUserData data = new CachingUserData(backing, executor, new Object());
+		data.setOption("key", "value", null);
+
+		final AtomicReference<Throwable> failure = new AtomicReference<>();
+		Thread remover = new Thread(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					data.remove();
+				} catch (Throwable t) {
+					failure.set(t);
+				}
+			}
+		});
+		remover.start();
+
+		assertTrue("remove should be queued behind the pending write", executor.awaitTwoTasks());
+		executor.runNext();
+		executor.runNext();
+		remover.join(1000);
+		assertTrue("remove should complete after queued operations", !remover.isAlive());
+		if (failure.get() != null) {
+			throw new AssertionError(failure.get());
+		}
+		assertEquals(java.util.Arrays.asList("write", "remove"), operations);
+	}
+
+	private static class QueuedExecutor implements Executor {
+		private final BlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
+		private final CountDownLatch twoTasks = new CountDownLatch(2);
+
+		@Override
+		public void execute(Runnable command) {
+			tasks.add(command);
+			twoTasks.countDown();
+		}
+
+		private boolean awaitTwoTasks() throws InterruptedException {
+			return twoTasks.await(1, TimeUnit.SECONDS);
+		}
+
+		private void runNext() {
+			Runnable task = tasks.poll();
+			if (task == null) {
+				throw new AssertionError("Expected a queued operation");
+			}
+			task.run();
+		}
+	}
+}
