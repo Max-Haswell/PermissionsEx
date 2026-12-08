@@ -141,6 +141,7 @@ jobs:
               RANGE="$GITHUB_SHA"
             fi
             python3 - "$RUNNER_TEMP/release-notes.md" "$RANGE" <<'PY'
+          import os
           import subprocess
           import sys
 
@@ -181,9 +182,9 @@ jobs:
                   groups.append("Внесены улучшения и исправления в PermissionsEx.")
               return " ".join(dict.fromkeys(groups))
 
-          changes = [describe_commit(commit) for commit in commits]
+          changes = [(commit, describe_commit(commit)) for commit in commits]
           if not changes:
-              changes = ["Внесены улучшения и исправления в PermissionsEx."]
+              changes = [(os.environ.get("GITHUB_SHA", ""), "Внесены улучшения и исправления в PermissionsEx.")]
 
           def category(description):
               if "Исправлен" in description or "Исправлена" in description or "Исправлены" in description:
@@ -195,8 +196,15 @@ jobs:
           with open(output_path, "w", encoding="utf-8") as notes:
               notes.write("## Внесённые изменения\n\n")
               notes.write("| # | Тип | Описание изменения |\n|---:|---|---|\n")
-              for index, description in enumerate(changes, 1):
-                  notes.write("| {} | {} | {} |\n".format(index, category(description), description))
+              repository_url = "{}/{}".format(
+                  os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/"),
+                  os.environ.get("GITHUB_REPOSITORY", "")
+              )
+              for index, (commit, description) in enumerate(changes, 1):
+                  commit_link = "[{}]({}/commit/{})".format(commit[:7], repository_url, commit)
+                  notes.write("| {} | {} | {} — {} |\n".format(
+                      index, category(description), commit_link, description
+                  ))
           PY
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
           else
