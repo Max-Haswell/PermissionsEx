@@ -153,10 +153,12 @@ public class SQLBackend extends PermissionBackend {
 			@Override
 			public void performUpdate() throws PermissionBackendException {
 				try (SQLConnection conn = getSQL()) {
-					if ("sqlite".equalsIgnoreCase(dbDriver)) {
-						migrateSQLiteContextTable(conn);
-					} else {
-						conn.prep("ALTER TABLE `{permissions_context}` ADD COLUMN `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST").execute();
+					if (!hasColumn(conn, "permissions_context", "id")) {
+						if ("sqlite".equalsIgnoreCase(dbDriver)) {
+							migrateSQLiteContextTable(conn);
+						} else {
+							conn.prep("ALTER TABLE `{permissions_context}` ADD COLUMN `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST").execute();
+						}
 					}
 				} catch (SQLException | IOException e) {
 					throw new PermissionBackendException(e);
@@ -429,6 +431,17 @@ public class SQLBackend extends PermissionBackend {
 		return Collections.unmodifiableSet(ret);
 	}
 
+	private boolean hasColumn(SQLConnection conn, String table, String column) throws SQLException {
+		ResultSet result = conn.prep("SELECT * FROM `{" + table + "}` WHERE 1 = 0").executeQuery();
+		int columnCount = result.getMetaData().getColumnCount();
+		for (int i = 1; i <= columnCount; i++) {
+			if (column.equalsIgnoreCase(result.getMetaData().getColumnLabel(i))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void migrateSQLiteContextTable(SQLConnection conn) throws SQLException {
 		String table = quoteIdentifier(getTableName("permissions_context"));
 		String replacementName = quoteIdentifier(getTableName("permissions_context") + "_v4_migration");
@@ -464,6 +477,12 @@ public class SQLBackend extends PermissionBackend {
 			if (sqlQuery.isEmpty()) {
 				continue;
 			}
+			if ("sqlite".equalsIgnoreCase(dbDriver)) {
+				// SQLite resources predate IF NOT EXISTS. Partial databases must be
+				// deployable without failing on tables or indexes already present.
+				sqlQuery = sqlQuery.replaceFirst("(?i)^CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ")
+						.replaceFirst("(?i)^CREATE (UNIQUE )?INDEX ", "CREATE $1INDEX IF NOT EXISTS ");
+			}
 
 			sqlQuery = conn.expandQuery(sqlQuery + ";");
 
@@ -478,7 +497,7 @@ public class SQLBackend extends PermissionBackend {
 			boolean hasEntities = conn.hasTable("{permissions_entity}");
 			boolean hasInheritance = conn.hasTable("{permissions_inheritance}");
 			boolean hasContextualPermissions = conn.hasTable("{permissions_context}");
-			if (hasPermissions && hasEntities && hasInheritance) {
+			if (hasPermissions && hasEntities && hasInheritance && hasContextualPermissions) {
 				return;
 			}
 			boolean hasExistingSchema = hasPermissions || hasEntities || hasInheritance || hasContextualPermissions;
