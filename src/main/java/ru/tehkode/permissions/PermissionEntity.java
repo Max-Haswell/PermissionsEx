@@ -737,11 +737,11 @@ public abstract class PermissionEntity {
 	public void addTimedPermission(final String permission, String world, int lifeTime) {
 		final String finalWorld = world == null ? "" : world;
 		final String key = timedPermissionKey(finalWorld, permission);
-		TimerTask previousTask = timedPermissionTasks.remove(key);
-		if (previousTask != null) previousTask.cancel();
-		timedPermissionsTime.remove(key);
-
 		synchronized (timedPermissions) {
+			TimerTask previousTask = timedPermissionTasks.remove(key);
+			if (previousTask != null) previousTask.cancel();
+			timedPermissionsTime.remove(key);
+
 			List<String> permissions = timedPermissions.get(finalWorld);
 			if (permissions == null) {
 				permissions = new LinkedList<>();
@@ -749,20 +749,33 @@ public abstract class PermissionEntity {
 			}
 			while (permissions.remove(permission)) { /* replace any previous instance */ }
 			permissions.add(permission);
-		}
 
-		if (lifeTime > 0) {
-			final TimerTask task = new TimerTask() {
-				@Override
-				public void run() {
-					if (timedPermissionTasks.remove(key, this)) {
-						removeTimedPermission(permission, finalWorld);
+			if (lifeTime > 0) {
+				final TimerTask task = new TimerTask() {
+					@Override
+					public void run() {
+						boolean removed = false;
+						synchronized (timedPermissions) {
+							if (timedPermissionTasks.remove(key, this)) {
+								removed = true;
+								timedPermissionsTime.remove(key);
+								List<String> current = timedPermissions.get(finalWorld);
+								if (current != null) {
+									while (current.remove(permission)) removed = true;
+									if (current.isEmpty()) timedPermissions.remove(finalWorld);
+								}
+							}
+						}
+						if (removed) {
+							clearCache();
+						callEvent(PermissionEntityEvent.Action.PERMISSIONS_CHANGED);
+						}
 					}
-				}
-			};
-			timedPermissionTasks.put(key, task);
-			timedPermissionsTime.put(key, (System.currentTimeMillis() / 1000L) + lifeTime);
-			manager.registerTask(task, lifeTime);
+				};
+				timedPermissionTasks.put(key, task);
+				timedPermissionsTime.put(key, (System.currentTimeMillis() / 1000L) + lifeTime);
+				manager.registerTask(task, lifeTime);
+			}
 		}
 
 		clearCache();
@@ -778,10 +791,11 @@ public abstract class PermissionEntity {
 	public void removeTimedPermission(String permission, String world) {
 		String normalizedWorld = world == null ? "" : world;
 		String key = timedPermissionKey(normalizedWorld, permission);
-		TimerTask task = timedPermissionTasks.remove(key);
-		if (task != null) task.cancel();
-		boolean removed = timedPermissionsTime.remove(key) != null || task != null;
+		boolean removed;
 		synchronized (timedPermissions) {
+			TimerTask task = timedPermissionTasks.remove(key);
+			if (task != null) task.cancel();
+			removed = timedPermissionsTime.remove(key) != null || task != null;
 			List<String> permissions = timedPermissions.get(normalizedWorld);
 			if (permissions != null) {
 				while (permissions.remove(permission)) removed = true;
