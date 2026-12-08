@@ -1,0 +1,36 @@
+# Check GitHub for newer stable PermissionsEx releases and notify administrators.
+# This check never downloads or installs a JAR.
+update-check: true
+
+multiserver:
+  # Enable integration with NetEvents when that separate plugin is installed.
+  use-netevents: true
+  # Legacy server tag list; current PermissionsEx code does not use these values.
+  server-tags: []
+
+permissions:
+  # Enable detailed diagnostics for permission checks.
+  debug: false
+  # Grant Bukkit operators permissions when no explicit rule matches.
+  allowOps: false
+  # Append added groups to the end of a user's inheritance list (false prepends).
+  user-add-groups-last: false
+  # Store each user's last login and logout timestamps.
+  log-players: false
+  # Create a persistent user record when the user is first accessed.
+  createUserRecords: false
+  # Store default groups in a newly created user record.
+  save-default-group: false
+  # Select the active backend section below.
+  backend: file
+  informplayers:
+    # Notify online players when PEX commands change their permissions.
+    changes: false
+  # Base directory for PEX data files; relative paths are from the server directory.
+  basedir: plugins/PermissionsEx
+  backends:
+    file:
+      # Backend implementation for this section.
+      type: file
+      # User and group data file, relative to permissions.basedir.
+      file: permissions.yml

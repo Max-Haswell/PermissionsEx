@@ -18,7 +18,16 @@
  */
 package ru.tehkode.permissions.bukkit;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.lang.reflect.Field;
+import java.nio.charset.Charset;
 import java.util.Calendar;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -120,6 +129,44 @@ public class PermissionsEx extends JavaPlugin implements NativeInterface {
 		public void log(LogRecord record) {
 			record.setMessage("[" + (isDay() ? "PermissionSex" : "PermissionsEx") + "] " + record.getMessage());
 			super.log(record);
+		}
+	}
+
+	@Override
+	public void saveConfig() {
+		super.saveConfig();
+		File configFile = new File(getDataFolder(), "config.yml");
+		if (!configFile.isFile()) return;
+
+		try {
+			String yaml = readConfigFile(configFile);
+			String documentedYaml = ConfigDocumentation.addComments(yaml);
+			if (!yaml.equals(documentedYaml)) writeConfigFile(configFile, documentedYaml);
+		} catch (IOException e) {
+			getLogger().log(Level.WARNING, "Could not add descriptions to config.yml", e);
+		}
+	}
+
+	private static String readConfigFile(File file) throws IOException {
+		BufferedReader reader = new BufferedReader(new InputStreamReader(
+				new FileInputStream(file), Charset.forName("UTF-8")));
+		try {
+			StringBuilder contents = new StringBuilder();
+			String line;
+			while ((line = reader.readLine()) != null) contents.append(line).append('\\n');
+			return contents.toString();
+		} finally {
+			reader.close();
+		}
+	}
+
+	private static void writeConfigFile(File file, String contents) throws IOException {
+		BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+				new FileOutputStream(file), Charset.forName("UTF-8")));
+		try {
+			writer.write(contents);
+		} finally {
+			writer.close();
 		}
 	}
 
