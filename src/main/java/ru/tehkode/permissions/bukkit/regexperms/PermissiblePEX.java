@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Locale;
 
 /**
  * Implements regex-based permission matching for superperms.
@@ -225,7 +226,7 @@ public class PermissiblePEX extends PermissibleBase {
 	protected PermissionCheckResult permissionValue(String permission) {
 		try {
 			Validate.notNull(permission, "Permissions being checked must not be null!");
-			permission = permission.toLowerCase();
+			permission = permission.toLowerCase(Locale.ROOT);
 			PermissionCheckResult res = cache.get(permission);
 			if (res != null) {
 				if (isDebug()) {

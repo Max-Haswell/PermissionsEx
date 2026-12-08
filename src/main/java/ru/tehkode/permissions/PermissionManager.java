@@ -439,7 +439,7 @@ public class PermissionManager {
 	 * @param userName user's name
 	 */
 	public void resetUser(String userName) {
-		this.users.remove(userName.toLowerCase());
+		this.users.remove(userName.toLowerCase(Locale.ROOT));
 	}
 
 	public void resetUser(Player ply) {
@@ -488,20 +488,20 @@ public class PermissionManager {
 			return null;
 		}
 
-		PermissionGroup group = groups.get(groupname.toLowerCase());
+		PermissionGroup group = groups.get(groupname.toLowerCase(Locale.ROOT));
 
 		if (group == null) {
 			PermissionsGroupData data = this.backend.getGroupData(groupname);
 			if (data != null) {
 				group = new PermissionGroup(groupname, data, this);
 				PermissionGroup oldGroup;
-				if ((oldGroup = this.groups.putIfAbsent(groupname.toLowerCase(), group)) != null) {
+				if ((oldGroup = this.groups.putIfAbsent(groupname.toLowerCase(Locale.ROOT), group)) != null) {
 					return oldGroup;
 				}
 				try {
 					group.initialize();
 				} catch (Exception e) {
-					this.groups.remove(groupname.toLowerCase());
+					this.groups.remove(groupname.toLowerCase(Locale.ROOT));
 					throw new IllegalStateException("Error initializing group " + groupname, e);
 				}
 			} else {
@@ -601,7 +601,7 @@ public class PermissionManager {
 	 * @param groupName group's name
 	 */
 	public PermissionGroup resetGroup(String groupName) {
-		return this.groups.remove(groupName.toLowerCase());
+		return this.groups.remove(groupName.toLowerCase(Locale.ROOT));
 	}
 
 	void preloadGroups() {

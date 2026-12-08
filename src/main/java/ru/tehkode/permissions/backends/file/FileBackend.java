@@ -213,7 +213,7 @@ public class FileBackend extends PermissionBackend {
 	@Override
 	public boolean hasUser(String userName) {
 		synchronized (lock) {
-			return this.permissions.isConfigurationSection(buildPath("users", userName.toLowerCase()));
+			return this.permissions.isConfigurationSection(buildPath("users", userName.toLowerCase(Locale.ROOT)));
 		}
 	}
 

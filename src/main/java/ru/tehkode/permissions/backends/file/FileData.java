@@ -28,7 +28,7 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 
 	private ConfigurationSection findExistingNode(String entityName, boolean set) {
 		if (config.isLowerCased(basePath)) {
-			entityName = entityName.toLowerCase();
+			entityName = entityName.toLowerCase(Locale.ROOT);
 		}
 		String nodePath = FileBackend.buildPath(basePath, entityName);
 
@@ -65,7 +65,7 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 
 	private ConfigurationSection findNode(String entityName) {
 		if (config.isLowerCased(basePath)) {
-			entityName = entityName.toLowerCase();
+			entityName = entityName.toLowerCase(Locale.ROOT);
 		}
 		ConfigurationSection section = findExistingNode(entityName, true);
 		if (section != null) {
@@ -94,7 +94,7 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 		if (section != null) {
 			return false;
 		}
-		String caseCorrectedIdentifier = config.isLowerCased(basePath) ? identifier.toLowerCase() : identifier;
+		String caseCorrectedIdentifier = config.isLowerCased(basePath) ? identifier.toLowerCase(Locale.ROOT) : identifier;
 		String oldNodePath = this.nodePath;
 		this.nodePath = FileBackend.buildPath(basePath, caseCorrectedIdentifier);
 		this.node = this.config.createSection(nodePath, node.getValues(false));

@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 public class FileConfig extends YamlConfiguration {
 	private final List<String> lowerCaseSections;
@@ -87,7 +88,7 @@ public class FileConfig extends YamlConfiguration {
 				ConfigurationSection section = getConfigurationSection(sectionKey);
 				if (section != null) {
 					for (Map.Entry<String, Object> entry : section.getValues(false).entrySet()) {
-						final String lowerString = entry.getKey().toLowerCase();
+						final String lowerString = entry.getKey().toLowerCase(Locale.ROOT);
 						if (!lowerString.equals(entry.getKey())) {
 							section.set(entry.getKey(), null);
 							if (entry.getValue() instanceof  ConfigurationSection) {

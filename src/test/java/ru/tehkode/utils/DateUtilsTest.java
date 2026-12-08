@@ -3,6 +3,8 @@ package ru.tehkode.utils;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.util.Locale;
+
 public class DateUtilsTest {
 
     @Test
@@ -42,5 +44,16 @@ public class DateUtilsTest {
 
         // 7 + 6 * 60 + 3600*24
         Assert.assertEquals(86767,  result);
+    }
+
+    @Test
+    public void testUnitParsingIsIndependentOfDefaultLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("tr", "TR"));
+            Assert.assertEquals(60, DateUtils.getSecondsIn("MINUTE"));
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 }

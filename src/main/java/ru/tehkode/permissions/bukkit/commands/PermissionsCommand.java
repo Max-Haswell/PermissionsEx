@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Locale;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -110,7 +111,7 @@ public abstract class PermissionsCommand implements CommandListener {
 				return player.getUniqueId().toString();
 			}
 
-			if (player.getName().toLowerCase().startsWith(playerName.toLowerCase()) && !players.contains(player.getUniqueId().toString())) {
+			if (player.getName().toLowerCase(Locale.ROOT).startsWith(playerName.toLowerCase(Locale.ROOT)) && !players.contains(player.getUniqueId().toString())) {
 				players.add(player.getUniqueId().toString());
 			}
 		}
@@ -121,7 +122,7 @@ public abstract class PermissionsCommand implements CommandListener {
 				return nameToUUID(user);
 			}
 
-			if (user.toLowerCase().startsWith(playerName.toLowerCase())) {
+			if (user.toLowerCase(Locale.ROOT).startsWith(playerName.toLowerCase(Locale.ROOT))) {
 				final String uid = nameToUUID(user);
 				if (!players.contains(uid)) {
 					players.add(uid);
@@ -160,7 +161,7 @@ public abstract class PermissionsCommand implements CommandListener {
 				return group;
 			}
 
-			if (group.toLowerCase().startsWith(groupName.toLowerCase()) && !groups.contains(group)) {
+			if (group.toLowerCase(Locale.ROOT).startsWith(groupName.toLowerCase(Locale.ROOT)) && !groups.contains(group)) {
 				groups.add(group);
 			}
 		}
@@ -191,7 +192,7 @@ public abstract class PermissionsCommand implements CommandListener {
 				return world.getName();
 			}
 
-			if (world.getName().toLowerCase().startsWith(worldName.toLowerCase()) && !worlds.contains(world.getName())) {
+			if (world.getName().toLowerCase(Locale.ROOT).startsWith(worldName.toLowerCase(Locale.ROOT)) && !worlds.contains(world.getName())) {
 				worlds.add(world.getName());
 			}
 		}
@@ -234,7 +235,7 @@ public abstract class PermissionsCommand implements CommandListener {
 				return currentPermission;
 			}
 
-			if (currentPermission.toLowerCase().startsWith(permission.toLowerCase())) {
+			if (currentPermission.toLowerCase(Locale.ROOT).startsWith(permission.toLowerCase(Locale.ROOT))) {
 				permissions.add(currentPermission);
 			}
 		}

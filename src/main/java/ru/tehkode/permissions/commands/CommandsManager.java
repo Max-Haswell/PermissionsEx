@@ -235,7 +235,7 @@ public class CommandsManager {
 			if (permission.contains("<")) {
 				for (Entry<String, String> entry : this.getParams().entrySet()) {
 					if (entry.getValue() != null) {
-						permission = permission.replace("<" + entry.getKey() + ">", entry.getValue().toLowerCase());
+						permission = permission.replace("<" + entry.getKey() + ">", entry.getValue().toLowerCase(Locale.ROOT));
 					}
 				}
 			}

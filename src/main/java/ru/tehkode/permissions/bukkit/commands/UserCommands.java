@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Locale;
 
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -539,7 +540,7 @@ public class UserCommands extends PermissionsCommand {
 			groups = new ArrayList<>(groupsNames.length);
 
 			for (String addName : groupsNames) {
-				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + addName.toLowerCase())) {
+				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + addName.toLowerCase(Locale.ROOT))) {
 					sender.sendMessage(ChatColor.RED + "Don't have enough permission for group " + addName);
 					return;
 				}
@@ -553,7 +554,7 @@ public class UserCommands extends PermissionsCommand {
 			if (groupName != null) {
 				groups = Collections.singletonList(manager.getGroup(groupName));
 
-				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + groupName.toLowerCase())) {
+				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + groupName.toLowerCase(Locale.ROOT))) {
 					sender.sendMessage(ChatColor.RED + "Don't have enough permission for group " + groupName);
 					return;
 				}

@@ -2,6 +2,7 @@ package ru.tehkode.utils;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Locale;
 
 public class DateUtils {
 	protected final static Pattern INTERVAL_PATTERN = Pattern.compile("((?:\\d+)|(?:\\d+\\.\\d+))\\s*(second|minute|hour|day|week|month|year|s|m|h|d|w)", Pattern.CASE_INSENSITIVE);
@@ -24,7 +25,7 @@ public class DateUtils {
 	}
 
 	public static int getSecondsIn(String type) {
-		type = type.toLowerCase();
+		type = type.toLowerCase(Locale.ROOT);
 
 		return Interval.byLabel(type).value();
     }
