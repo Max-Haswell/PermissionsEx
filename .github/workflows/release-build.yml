@@ -69,8 +69,8 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             PUBLISH_RELEASE=true
-            LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("STABLE-")))[0].tag_name // ""')
-            LATEST_VERSION=${LATEST_TAG#STABLE-}
+            LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("v")))[0].tag_name // ""')
+            LATEST_VERSION=${LATEST_TAG#v}
             if [[ "$LATEST_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
               VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((${BASH_REMATCH[3]} + 1))"
             else
@@ -81,8 +81,8 @@ jobs:
             if [ -n "$RELEASE_VERSION" ]; then
               VERSION="$RELEASE_VERSION"
             else
-              LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("STABLE-")))[0].tag_name // ""')
-              LATEST_VERSION=${LATEST_TAG#STABLE-}
+              LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("v")))[0].tag_name // ""')
+              LATEST_VERSION=${LATEST_TAG#v}
               if [[ "$LATEST_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
                 VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((${BASH_REMATCH[3]} + 1))"
               else
@@ -131,9 +131,9 @@ jobs:
           RELEASE_NOTES: ${{ inputs.release_notes }}
         shell: bash
         run: |
-          TAG="STABLE-${RELEASE_VERSION}"
+          TAG="v${RELEASE_VERSION}"
           if [ -z "$RELEASE_NOTES" ]; then
-            LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("STABLE-")))[0].tag_name // ""')
+            LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("v")))[0].tag_name // ""')
             git fetch --tags --force
             if [ -n "$LATEST_TAG" ] && git rev-parse -q --verify "refs/tags/$LATEST_TAG" >/dev/null; then
               RANGE="$LATEST_TAG..$GITHUB_SHA"

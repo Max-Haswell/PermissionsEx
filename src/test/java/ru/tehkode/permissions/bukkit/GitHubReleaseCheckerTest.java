@@ -25,7 +25,7 @@ public class GitHubReleaseCheckerTest {
 
 	@Test
 	public void consoleMessageUsesOnePrefixFromThePluginLoggerAndReleasePageLabel() {
-		String releaseTag = "https://github.com/Max-Haswell/PermissionsEx/releases/tag/STABLE-1.23.31";
+		String releaseTag = "https://github.com/Max-Haswell/PermissionsEx/releases/tag/v1.23.31";
 		String message = GitHubReleaseChecker.formatConsoleMessage("1.23.31", releaseTag, false);
 
 		assertEquals("Update 1.23.31 is available. Download: "
@@ -36,7 +36,7 @@ public class GitHubReleaseCheckerTest {
 	@Test
 	public void consoleMessageIsRussianWhenRequested() {
 		String message = GitHubReleaseChecker.formatConsoleMessage("1.23.31",
-				"https://github.com/Max-Haswell/PermissionsEx/releases/tag/STABLE-1.23.31", true);
+				"https://github.com/Max-Haswell/PermissionsEx/releases/tag/v1.23.31", true);
 		assertTrue(message.startsWith("Доступно обновление 1.23.31."));
 	}
 }
