@@ -148,6 +148,20 @@ public class SQLBackend extends PermissionBackend {
 				}
 			}
 		});
+		addSchemaUpdate(new SchemaUpdate(4) {
+			@Override
+			public void performUpdate() throws PermissionBackendException {
+				try (SQLConnection conn = getSQL()) {
+					if ("sqlite".equalsIgnoreCase(dbDriver)) {
+						migrateSQLiteContextTable(conn);
+					} else {
+						conn.prep("ALTER TABLE `{permissions_context}` ADD COLUMN `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST").execute();
+					}
+				} catch (SQLException | IOException e) {
+					throw new PermissionBackendException(e);
+				}
+			}
+		});
 		addSchemaUpdate(new SchemaUpdate(1) {
 			@Override
 			public void performUpdate() throws PermissionBackendException {
@@ -399,6 +413,20 @@ public class SQLBackend extends PermissionBackend {
 			throw new RuntimeException(e);
 		}
 		return Collections.unmodifiableSet(ret);
+	}
+
+	private void migrateSQLiteContextTable(SQLConnection conn) throws SQLException {
+		String table = quoteIdentifier(getTableName("permissions_context"));
+		String replacementName = quoteIdentifier(getTableName("permissions_context") + "_v4_migration");
+		conn.prep("DROP TABLE IF EXISTS " + replacementName).execute();
+		conn.prep("CREATE TABLE " + replacementName + " (`id` integer PRIMARY KEY AUTOINCREMENT, `name` varchar(255) NOT NULL, `type` int NOT NULL, `context` text NOT NULL, `permission` text NOT NULL)").execute();
+		conn.prep("INSERT INTO " + replacementName + " (`name`, `type`, `context`, `permission`) SELECT `name`, `type`, `context`, `permission` FROM " + table + " ORDER BY rowid DESC").execute();
+		conn.prep("DROP TABLE " + table).execute();
+		conn.prep("ALTER TABLE " + replacementName + " RENAME TO " + table).execute();
+	}
+
+	private static String quoteIdentifier(String identifier) {
+		return "`" + identifier.replace("`", "``") + "`";
 	}
 
 	protected final void setupAliases() {

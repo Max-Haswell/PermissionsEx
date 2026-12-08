@@ -210,9 +210,13 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			conn.prepAndBind("entity.contextual_permissions.clear", getIdentifier(), type.ordinal(), context.toStorageKey()).execute();
 			if (permissions != null && !permissions.isEmpty()) {
 				PreparedStatement statement = conn.prep("entity.contextual_permissions.add");
-				for (String permission : permissions) {
-					conn.bind(statement, getIdentifier(), type.ordinal(), context.toStorageKey(), permission);
-					statement.addBatch();
+				Set<String> includedPermissions = new HashSet<>();
+				for (int i = permissions.size() - 1; i >= 0; i--) {
+					String permission = permissions.get(i);
+					if (includedPermissions.add(permission)) {
+						conn.bind(statement, getIdentifier(), type.ordinal(), context.toStorageKey(), permission);
+						statement.addBatch();
+					}
 				}
 				statement.executeBatch();
 			}
@@ -249,7 +253,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 				return res.getString("value");
 			}
 		} catch (SQLException | IOException e) {
-			e.printStackTrace();
+			backend.getLogger().warning("Unable to read option '" + option + "' for " + getIdentifier() + ": " + e.getMessage());
 		}
 		return null;
 	}

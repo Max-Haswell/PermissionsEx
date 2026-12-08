@@ -24,6 +24,8 @@ public class PermissionApiTest {
 		assertFalse(active.matches(PermissionContext.of("server", "survival")));
 		assertEquals(active, PermissionContext.fromStorageKey(active.toStorageKey()));
 		assertEquals(PermissionContext.empty(), PermissionContext.fromStorageKey(PermissionContext.empty().toStorageKey()));
+		assertFalse(PermissionContext.of("region", "US").toStorageKey().equals(
+				PermissionContext.of("region", "us").toStorageKey()));
 		try {
 			active.asMap().put("server", "survival");
 			fail("context map must be immutable");

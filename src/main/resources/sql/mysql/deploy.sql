@@ -23,10 +23,12 @@ CREATE TABLE IF NOT EXISTS `{permissions_entity}` (
 ) DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
 
 CREATE TABLE IF NOT EXISTS `{permissions_context}` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
   `type` int NOT NULL,
   `context` text NOT NULL,
-  `permission` text NOT NULL
+  `permission` text NOT NULL,
+  PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
 
 CREATE TABLE IF NOT EXISTS `{permissions_inheritance}` (

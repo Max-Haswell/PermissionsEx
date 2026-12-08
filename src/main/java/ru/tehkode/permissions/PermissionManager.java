@@ -62,7 +62,7 @@ public class PermissionManager {
 	private final NativeInterface nativeI;
 	private final Logger logger;
 	protected ScheduledExecutorService executor;
-	private ExecutorService asyncExecutor;
+	private volatile ExecutorService asyncExecutor;
 	private final List<PermissionCheckListener> permissionCheckListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, ScheduledFuture<?>> clearTimedGroupsTasks = new HashMap<>();
 	protected boolean debugMode = false;
@@ -166,22 +166,30 @@ public class PermissionManager {
 		return new PermissionSubjectsQuery(this);
 	}
 
+	private ExecutorService getAsyncExecutor() {
+		ExecutorService service = asyncExecutor;
+		if (service == null || service.isShutdown()) {
+			throw new java.util.concurrent.RejectedExecutionException("Permission manager is stopping");
+		}
+		return service;
+	}
+
 	/** Submit a read operation to the API worker pool; compatible with Java 7. */
 	public Future<Boolean> hasAsync(final String userName, final String permission, final String world) {
-		return asyncExecutor.submit(new Callable<Boolean>() {
+		return getAsyncExecutor().submit(new Callable<Boolean>() {
 			@Override public Boolean call() { return has(userName, permission, world); }
 		});
 	}
 
 	public Future<Boolean> hasAsync(final UUID userId, final String permission, final String world) {
-		return asyncExecutor.submit(new Callable<Boolean>() {
+		return getAsyncExecutor().submit(new Callable<Boolean>() {
 			@Override public Boolean call() { return has(userId, permission, world); }
 		});
 	}
 
 	public Future<Boolean> hasAsync(final PermissionSubjectRef subject, final String permission,
 			final PermissionContext context) {
-		return asyncExecutor.submit(new Callable<Boolean>() {
+		return getAsyncExecutor().submit(new Callable<Boolean>() {
 			@Override public Boolean call() {
 				PermissionEntity entity = getSubject(subject);
 				return entity != null && entity.hasInContext(permission, context);
@@ -190,7 +198,7 @@ public class PermissionManager {
 	}
 
 	public Future<PermissionSubjectSnapshot> getSubjectSnapshotAsync(final PermissionSubjectRef subject) {
-		return asyncExecutor.submit(new Callable<PermissionSubjectSnapshot>() {
+		return getAsyncExecutor().submit(new Callable<PermissionSubjectSnapshot>() {
 			@Override public PermissionSubjectSnapshot call() { return getSubjectSnapshot(subject); }
 		});
 	}
@@ -742,6 +750,20 @@ public class PermissionManager {
 	}
 
 	public void end() {
+		ExecutorService apiExecutor = asyncExecutor;
+		asyncExecutor = null; // Reject new async requests before closing the backend.
+		if (apiExecutor != null) {
+			apiExecutor.shutdown();
+			try {
+				if (!apiExecutor.awaitTermination(30, TimeUnit.SECONDS)) {
+					logger.warning("Permission API tasks did not finish within 30 seconds; cancelling remaining tasks.");
+					apiExecutor.shutdownNow();
+				}
+			} catch (InterruptedException e) {
+				apiExecutor.shutdownNow();
+				Thread.currentThread().interrupt();
+			}
+		}
 		try {
 			if (this.backend != null) {
 				this.backend.close();
@@ -749,14 +771,10 @@ public class PermissionManager {
 			}
 			reset();
 		} catch (PermissionBackendException ignore) {
-			// Ignore because we're shutting down so who cares
+			// Ignore because we're shutting down.
 		}
 		executor.shutdown();
 		executor = null;
-		if (asyncExecutor != null) {
-			asyncExecutor.shutdown();
-			asyncExecutor = null;
-		}
 	}
 
 	public void initTimer() {
