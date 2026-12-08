@@ -216,7 +216,7 @@ jobs:
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
             printf '%s\n' "$RELEASE_NOTES" > "$NOTES_FILE"
           fi
-          printf '\n---\n\n### Установка\n\n1. Скачайте `PermissionsEx-v%s.jar`.\n\n2. Положите файл в папку `plugins/` вашего сервера.\n\n3. Удалите предыдущую версию PermissionsEx если она имеется.\n' "$RELEASE_VERSION" >> "$NOTES_FILE"
+          printf '\n---\n\n### Установка\n\n1. Скачайте `PermissionsEx-v%s.jar`.\n2. Положите файл в папку `plugins/` вашего сервера.\n3. Удалите предыдущую версию PermissionsEx если она имеется.\n' "$RELEASE_VERSION" >> "$NOTES_FILE"
           gh release create "$TAG" "target/PermissionsEx-v${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
             --title "PermissionsEx ${RELEASE_VERSION}" \
