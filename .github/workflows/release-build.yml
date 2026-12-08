@@ -140,12 +140,11 @@ jobs:
             else
               RANGE="$GITHUB_SHA"
             fi
-            python3 - "$RUNNER_TEMP/release-notes.md" "$RANGE" "$RELEASE_VERSION" <<'PY'
-          import os
+            python3 - "$RUNNER_TEMP/release-notes.md" "$RANGE" <<'PY'
           import subprocess
           import sys
 
-          output_path, revision_range, version = sys.argv[1:]
+          output_path, revision_range = sys.argv[1:]
           commits = subprocess.check_output(
               ["git", "log", "--reverse", "--format=%H", revision_range],
               universal_newlines=True
@@ -198,18 +197,6 @@ jobs:
               notes.write("| # | Тип | Описание изменения |\n|---:|---|---|\n")
               for index, description in enumerate(changes, 1):
                   notes.write("| {} | {} | {} |\n".format(index, category(description), description))
-              notes.write("\n## Проверено\n\n")
-              notes.write("| # | Тип | Описание проверки |\n|---:|---|---|\n")
-              notes.write("| 1 | Успешно | `mvn clean verify` прошёл в GitHub Actions. |\n")
-              notes.write("| 2 | Артефакт | `PermissionsEx-v{}.jar`, коммит `{}`. |\n".format(
-                  version, os.environ.get("GITHUB_SHA", "")[:7]
-              ))
-              run_url = "{}/{}/actions/runs/{}".format(
-                  os.environ.get("GITHUB_SERVER_URL", "https://github.com"),
-                  os.environ.get("GITHUB_REPOSITORY", ""),
-                  os.environ.get("GITHUB_RUN_ID", "")
-              )
-              notes.write("\nСборка: [{}]({})\n".format(os.environ.get("GITHUB_RUN_ID", ""), run_url))
           PY
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
           else
