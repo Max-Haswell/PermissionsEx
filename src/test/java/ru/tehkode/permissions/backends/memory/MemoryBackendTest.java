@@ -35,7 +35,7 @@ public class MemoryBackendTest {
 	public void renamesPersistedGroupsAndRejectsNameCollisions() throws Exception {
 		MemoryBackend backend = new MemoryBackend(null, null);
 		try {
-			PermissionsGroupData original = backend.getGroupData("old-name");
+			MemoryData original = (MemoryData) backend.getGroupData("old-name");
 			original.setOption("prefix", "[O]", null);
 			assertTrue(original.setIdentifier("NEW-NAME"));
 			assertTrue(backend.hasGroup("new-name"));
