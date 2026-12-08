@@ -2,6 +2,7 @@ package ru.tehkode.permissions.backends.caching;
 
 import ru.tehkode.permissions.PermissionsUserData;
 
+import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 
 /**
@@ -21,12 +22,11 @@ public class CachingUserData extends CachingData implements PermissionsUserData 
 
 	@Override
 	public boolean setIdentifier(final String identifier) {
-		execute(new Runnable() {
+		return executeAndWait(new Callable<Boolean>() {
 			@Override
-			public void run() {
-				getBackingData().setIdentifier(identifier);
+			public Boolean call() {
+				return getBackingData().setIdentifier(identifier);
 			}
 		});
-		return true; // TODO make this more accurate
 	}
 }

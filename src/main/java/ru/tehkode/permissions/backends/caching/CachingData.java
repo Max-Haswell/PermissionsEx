@@ -11,7 +11,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
 
 /**
  * Data backend implementing a simple cache
@@ -39,6 +42,33 @@ public abstract class CachingData implements ContextualPermissionsData {
 				}
 			}
 		});
+	}
+
+	protected <T> T executeAndWait(final Callable<T> operation) {
+		final FutureTask<T> task = new FutureTask<>(operation);
+		executor.execute(new Runnable() {
+			@Override
+			public void run() {
+				synchronized (lock) {
+					task.run();
+				}
+			}
+		});
+		try {
+			return task.get();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new RuntimeException("Interrupted while waiting for cached data operation", e);
+		} catch (ExecutionException e) {
+			Throwable cause = e.getCause();
+			if (cause instanceof RuntimeException) {
+				throw (RuntimeException) cause;
+			}
+			if (cause instanceof Error) {
+				throw (Error) cause;
+			}
+			throw new RuntimeException(cause);
+		}
 	}
 
 	protected abstract PermissionsData getBackingData();
