@@ -157,6 +157,10 @@ jobs:
                   universal_newlines=True
               ).splitlines()
               groups = []
+              if "docs/configuration.md" in paths:
+                  groups.append("Добавлено руководство с пояснениями настроек config.yml, различиями между файлами Bukkit и PermissionsEx и примером подключения к MySQL.")
+              elif "README.md" in paths:
+                  groups.append("Обновлена документация PermissionsEx.")
               if any(path.startswith(".github/workflows/") for path in paths):
                   groups.append("Настроена автоматическая сборка и публикация релизов с русскоязычной таблицей изменений.")
               if any(path.endswith("GitHubReleaseChecker.java") for path in paths):
