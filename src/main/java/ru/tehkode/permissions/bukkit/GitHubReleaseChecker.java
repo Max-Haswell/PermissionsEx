@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 final class GitHubReleaseChecker implements Listener {
 	private static final String LATEST_RELEASE_API =
 			"https://api.github.com/repos/Max-Haswell/PermissionsEx/releases/latest";
+	private static final String RELEASES_PAGE_URL = "https://github.com/Max-Haswell/PermissionsEx/releases";
 	private static final Pattern TAG_PATTERN = Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
 	private static final Pattern URL_PATTERN = Pattern.compile("\"html_url\"\\s*:\\s*\"([^\"]+)\"");
 	private static final Pattern VERSION_PATTERN = Pattern.compile("[0-9]+(?:\\.[0-9]+)+");
@@ -162,15 +163,24 @@ final class GitHubReleaseChecker implements Listener {
 	}
 
 	private boolean isRussian() {
-		String language = System.getProperty("haswellcore.language", "");
-		return "ru".equalsIgnoreCase(language.trim());
+		return isRussianLanguage(System.getProperty("haswellcore.language"));
+	}
+
+	static boolean isRussianLanguage(String language) {
+		return language != null && "ru".equalsIgnoreCase(language.trim());
+	}
+
+	static String formatConsoleMessage(String version, String url, boolean russian) {
+		String link = "[" + RELEASES_PAGE_URL + "](" + url + ")";
+		return russian
+				? "Доступно обновление " + version + ". Скачать: " + link
+				: "Update " + version + " is available. Download: " + link;
 	}
 
 	private void announceToOnlineAdmins() {
-		String plain = isRussian()
-				? "[PermissionsEx] Доступно обновление " + availableVersion + ". Скачать: " + releaseUrl
-				: "[PermissionsEx] Update " + availableVersion + " is available. Download: " + releaseUrl;
-		String colored = isRussian()
+		boolean russian = isRussian();
+		String plain = formatConsoleMessage(availableVersion, releaseUrl, russian);
+		String colored = russian
 				? ChatColor.YELLOW + "[PermissionsEx] Доступно обновление " + ChatColor.WHITE + availableVersion
 						+ ChatColor.YELLOW + ". Скачать: " + ChatColor.AQUA + releaseUrl
 				: ChatColor.YELLOW + "[PermissionsEx] Update " + ChatColor.WHITE + availableVersion
@@ -184,7 +194,8 @@ final class GitHubReleaseChecker implements Listener {
 	@EventHandler
 	public void onPlayerJoin(PlayerJoinEvent event) {
 		if (availableVersion != null && (event.getPlayer().isOp() || event.getPlayer().hasPermission("permissionsex.update"))) {
-			String colored = isRussian()
+			boolean russian = isRussian();
+			String colored = russian
 					? ChatColor.YELLOW + "[PermissionsEx] Доступно обновление " + ChatColor.WHITE + availableVersion
 							+ ChatColor.YELLOW + ". Скачать: " + ChatColor.AQUA + releaseUrl
 					: ChatColor.YELLOW + "[PermissionsEx] Update " + ChatColor.WHITE + availableVersion
