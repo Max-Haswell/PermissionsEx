@@ -199,7 +199,7 @@ jobs:
               changes = [(os.environ.get("GITHUB_SHA", ""), "Внесены улучшения и исправления в PermissionsEx.")]
 
           with open(output_path, "w", encoding="utf-8") as notes:
-              notes.write("**Внесённые изменения**\n\n")
+              notes.write("### Внесённые изменения\n\n")
               notes.write("| # | Описание изменения | Коммит |\n|---:|---|---|\n")
               repository_url = "{}/{}".format(
                   os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/"),
@@ -216,14 +216,17 @@ jobs:
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
             printf '%s\n' "$RELEASE_NOTES" > "$NOTES_FILE"
           fi
-          cat >> "$NOTES_FILE" <<'INSTALLATION'
+          cat >> "$NOTES_FILE" <<INSTALLATION
 
-          **Установка**
+          ---
 
-          1. Скачайте JAR-файл PermissionsEx из раздела Assets этого релиза.
-          2. Остановите сервер.
-          3. Поместите JAR в папку `plugins/`, заменив предыдущий JAR PermissionsEx. Не удаляйте папку `plugins/PermissionsEx/` с настройками и данными.
-          4. Запустите сервер и проверьте консоль на ошибки.
+          ### Установка
+
+          1. Скачайте `PermissionsEx-v${RELEASE_VERSION}.jar`.
+
+          2. Положите файл в папку `plugins/` вашего сервера.
+
+          3. Удалите предыдущую версию PermissionsEx если она имеется.
           INSTALLATION
           gh release create "$TAG" "target/PermissionsEx-v${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
