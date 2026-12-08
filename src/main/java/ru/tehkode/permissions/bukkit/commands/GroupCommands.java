@@ -522,7 +522,12 @@ public class GroupCommands extends PermissionsCommand {
 		int lifetime = 0;
 
 		if (args.containsKey("lifetime")) {
-			lifetime = DateUtils.parseInterval(args.get("lifetime"));
+			try {
+				lifetime = DateUtils.parseInterval(args.get("lifetime"));
+			} catch (NumberFormatException e) {
+				sender.sendMessage(ChatColor.RED + "Invalid lifetime. Use a number of seconds or a duration such as 1h30m.");
+				return;
+			}
 		}
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);

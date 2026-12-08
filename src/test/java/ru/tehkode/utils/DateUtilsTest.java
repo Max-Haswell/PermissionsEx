@@ -47,6 +47,21 @@ public class DateUtilsTest {
     }
 
     @Test
+    public void testParseIntervalAcceptsPluralUnits() {
+        Assert.assertEquals(172800, DateUtils.parseInterval("2 days"));
+    }
+
+    @Test(expected = NumberFormatException.class)
+    public void testParseIntervalRejectsUnparsedTrailingText() {
+        DateUtils.parseInterval("1hgarbage");
+    }
+
+    @Test(expected = NumberFormatException.class)
+    public void testParseIntervalRejectsOverflowInsteadOfWrapping() {
+        DateUtils.parseInterval("2147483647s 1s");
+    }
+
+    @Test
     public void testUnitParsingIsIndependentOfDefaultLocale() {
         Locale original = Locale.getDefault();
         try {

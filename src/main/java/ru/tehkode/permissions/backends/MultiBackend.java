@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 
 /**
@@ -29,29 +30,49 @@ public class MultiBackend extends PermissionBackend {
 	private final Map<String, PermissionBackend> fallbackBackends = new HashMap<>();
 	public MultiBackend(PermissionManager manager, ConfigurationSection backendConfig) throws PermissionBackendException {
 		super(manager, backendConfig);
-		Map<String, PermissionBackend> backendMap = new HashMap<>();
-		List<String> backendNames = backendConfig.getStringList("backends");
-		if (backendNames.isEmpty()) {
-			backendConfig.set("backends", new ArrayList<String>());
-			throw new PermissionBackendException("No backends configured for multi backend! Please configure this!");
-		}
-		for (String name : backendConfig.getStringList("backends")) {
-			PermissionBackend backend = manager.createBackend(name);
-			backends.add(backend);
-			backendMap.put(name, backend);
-		}
-
-		// Fallbacks
-		ConfigurationSection fallbackSection = backendConfig.getConfigurationSection("fallback");
-		if (fallbackSection != null) {
-			for (Map.Entry<String, Object> ent : fallbackSection.getValues(false).entrySet()) {
-				@SuppressWarnings("SuspiciousMethodCalls")
-				PermissionBackend backend = backendMap.get(ent.getValue());
-				if (backend == null) {
-					throw new PermissionBackendException("Fallback backend type " + ent.getValue() + " is not listed in the backends section of MultiBackend (and must be for this contraption to work)");
-				}
-				fallbackBackends.put(ent.getKey(), backend);
+		try {
+			Map<String, PermissionBackend> backendMap = new HashMap<>();
+			List<String> backendNames = backendConfig.getStringList("backends");
+			if (backendNames.isEmpty()) {
+				backendConfig.set("backends", new ArrayList<String>());
+				throw new PermissionBackendException("No backends configured for multi backend! Please configure this!");
 			}
+			for (String name : backendNames) {
+				PermissionBackend backend = manager.createBackend(name);
+				backends.add(backend);
+				backendMap.put(name, backend);
+			}
+
+			// Fallbacks
+			ConfigurationSection fallbackSection = backendConfig.getConfigurationSection("fallback");
+			if (fallbackSection != null) {
+				for (Map.Entry<String, Object> ent : fallbackSection.getValues(false).entrySet()) {
+					@SuppressWarnings("SuspiciousMethodCalls")
+					PermissionBackend backend = backendMap.get(ent.getValue());
+					if (backend == null) {
+						throw new PermissionBackendException("Fallback backend type " + ent.getValue() + " is not listed in the backends section of MultiBackend (and must be for this contraption to work)");
+					}
+					fallbackBackends.put(ent.getKey(), backend);
+				}
+			}
+		} catch (PermissionBackendException failure) {
+			cleanupAfterInitializationFailure(failure);
+			throw failure;
+		} catch (RuntimeException failure) {
+			cleanupAfterInitializationFailure(failure);
+			throw failure;
+		} catch (Error failure) {
+			cleanupAfterInitializationFailure(failure);
+			throw failure;
+		}
+	}
+
+	private void cleanupAfterInitializationFailure(Throwable failure) {
+		try {
+			close();
+		} catch (PermissionBackendException closeFailure) {
+			getLogger().log(Level.WARNING, "Failed to close partially initialized multi backend after "
+					+ failure.getMessage(), closeFailure);
 		}
 	}
 

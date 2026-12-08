@@ -211,10 +211,33 @@ public abstract class CachingData implements ContextualPermissionsData {
 	public Set<String> getWorlds() {
 		synchronized (lock) {
 			if (worlds == null) {
-				worlds = Collections.unmodifiableSet(new HashSet<>(getBackingData().getWorlds()));
+				if (permissions == null) loadPermissions();
+				if (options == null) loadOptions();
+				if (parents == null) loadInheritance();
+				Set<String> knownWorlds = new HashSet<>();
+				addWorldsWithData(knownWorlds, permissions);
+				addWorldsWithData(knownWorlds, options);
+				addWorldsWithData(knownWorlds, parents);
+				worlds = Collections.unmodifiableSet(knownWorlds);
 			}
 			return worlds;
 		}
+	}
+
+	private static void addWorldsWithData(Set<String> worlds, Map<String, ?> dataByWorld) {
+		for (Map.Entry<String, ?> entry : dataByWorld.entrySet()) {
+			String world = entry.getKey();
+			Object data = entry.getValue();
+			if (world != null && !world.isEmpty() && data != null && !isEmpty(data)) {
+				worlds.add(world);
+			}
+		}
+	}
+
+	private static boolean isEmpty(Object data) {
+		if (data instanceof List<?>) return ((List<?>) data).isEmpty();
+		if (data instanceof Map<?, ?>) return ((Map<?, ?>) data).isEmpty();
+		return false;
 	}
 
 	protected void clearWorldsCache() {
@@ -239,16 +262,19 @@ public abstract class CachingData implements ContextualPermissionsData {
 				loadOptions();
 			}
 			Map<String, String> optionsMap = options.get(world);
-			if (optionsMap == null) {
+			if (optionsMap == null && value != null) {
 				optionsMap = new HashMap<>();
 				options.put(world, optionsMap);
-				clearWorldsCache();
 			}
 			if (value == null) {
-				optionsMap.remove(option);
+				if (optionsMap != null) {
+					optionsMap.remove(option);
+					if (optionsMap.isEmpty()) options.remove(world);
+				}
 			} else {
 				optionsMap.put(option, value);
 			}
+			clearWorldsCache();
 		}
 		execute(new Runnable() {
 			@Override

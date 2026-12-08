@@ -21,6 +21,32 @@ import static org.junit.Assert.assertTrue;
 
 public class CachingDataTest {
 	@Test
+	public void worldsReflectPendingCachedOptionWritesAndRemovals() {
+		final QueuedExecutor executor = new QueuedExecutor();
+		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(
+				PermissionsUserData.class.getClassLoader(),
+				new Class<?>[] {PermissionsUserData.class},
+				new InvocationHandler() {
+					@Override
+				public Object invoke(Object proxy, Method method, Object[] args) {
+					if ("getPermissionsMap".equals(method.getName())
+							|| "getOptionsMap".equals(method.getName())
+							|| "getParentsMap".equals(method.getName())) return Collections.emptyMap();
+					if ("getWorlds".equals(method.getName())) return Collections.emptySet();
+					if ("setOption".equals(method.getName())) return null;
+					throw new UnsupportedOperationException(method.getName());
+				}
+				});
+		CachingUserData data = new CachingUserData(backing, executor, new Object());
+
+		data.setOption("prefix", "[N]", "nether");
+		assertTrue(data.getWorlds().contains("nether"));
+
+		data.setOption("prefix", null, "nether");
+		assertTrue(data.getWorlds().isEmpty());
+	}
+
+	@Test
 	public void removeRunsAfterEarlierQueuedWrites() throws Exception {
 		final List<String> operations = new ArrayList<>();
 		final QueuedExecutor executor = new QueuedExecutor();

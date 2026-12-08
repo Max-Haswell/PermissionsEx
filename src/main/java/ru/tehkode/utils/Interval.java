@@ -5,13 +5,13 @@ import java.util.Map;
 
 public enum Interval {
     UNKNOWN(0),
-    SECOND(1, "second", "s"),
-    MINUTE(60, "minute", "m"),
-    HOUR(3600, "hour", "h"),
-    DAY(86400, "day", "d"),
-    WEEK(604800, "week", "w"),
-    MONTH(2592000, "month"),
-    YEAR(31104000, "year");
+    SECOND(1, "second", "seconds", "s"),
+    MINUTE(60, "minute", "minutes", "m"),
+    HOUR(3600, "hour", "hours", "h"),
+    DAY(86400, "day", "days", "d"),
+    WEEK(604800, "week", "weeks", "w"),
+    MONTH(2592000, "month", "months"),
+    YEAR(31104000, "year", "years");
 
     private final int value;
 
