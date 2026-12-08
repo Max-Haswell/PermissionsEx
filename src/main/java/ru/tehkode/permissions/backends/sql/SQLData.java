@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 
 /**
  * Data for SQL entities
@@ -107,7 +108,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 				try {
 					conn.rollback();
 				} catch (SQLException rollbackFailure) {
-					failure.addSuppressed(rollbackFailure);
+					backend.getLogger().log(Level.WARNING, "Failed to roll back SQL entity operation", rollbackFailure);
 				}
 				throw failure;
 			}
@@ -367,7 +368,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 				try {
 					conn.rollback();
 				} catch (SQLException rollbackFailure) {
-					failure.addSuppressed(rollbackFailure);
+					backend.getLogger().log(Level.WARNING, "Failed to roll back SQL entity operation", rollbackFailure);
 				}
 				throw failure;
 			}
