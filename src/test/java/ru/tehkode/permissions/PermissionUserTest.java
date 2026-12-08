@@ -3,6 +3,7 @@ package ru.tehkode.permissions;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 public class PermissionUserTest {
@@ -24,5 +25,13 @@ public class PermissionUserTest {
 		assertNull(PermissionUser.getTimedGroupName("group--until"));
 		assertNull(PermissionUser.getTimedGroupName("group-until"));
 		assertNull(PermissionUser.getTimedGroupName(null));
+	}
+
+	@Test
+	public void cacheKeysDoNotCollideWhenPartsContainSeparators() {
+		assertFalse(PermissionUser.cacheKey("world|extra", "option")
+				.equals(PermissionUser.cacheKey("world", "extra|option")));
+		assertFalse(PermissionUser.cacheKey(null, "name")
+				.equals(PermissionUser.cacheKey("null", "name")));
 	}
 }

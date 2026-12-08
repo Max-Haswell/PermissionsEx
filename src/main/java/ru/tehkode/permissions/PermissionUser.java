@@ -87,10 +87,18 @@ public class PermissionUser extends PermissionEntity {
 		return Type.USER;
 	}
 
+	static String cacheKey(String first, String second) {
+		return encodeCachePart(first) + encodeCachePart(second);
+	}
+
+	private static String encodeCachePart(String value) {
+		return value == null ? "-1:" : value.length() + ":" + value;
+	}
+
 	@Override
 	public String getOption(String optionName, String worldName, String defaultValue) {
 		synchronized (cacheLock) {
-			String cacheIndex = worldName + "|" + optionName;
+			String cacheIndex = cacheKey(worldName, optionName);
 
 			if (this.cachedOptions.containsKey(cacheIndex)) {
 				return this.cachedOptions.get(cacheIndex);
@@ -545,7 +553,7 @@ public class PermissionUser extends PermissionEntity {
 	@Override
 	public String getMatchingExpression(String permission, String world) {
 		synchronized (cacheLock) {
-			String cacheId = world + ":" + permission;
+			String cacheId = cacheKey(world, permission);
 			if (!this.cachedAnwsers.containsKey(cacheId)) {
 				String result = super.getMatchingExpression(permission, world);
 				this.cachedAnwsers.put(cacheId, result == null ? PERMISSION_NOT_FOUND : result);
