@@ -427,13 +427,11 @@ public class PermissionUser extends PermissionEntity {
 	 * @return rank as int
 	 */
 	public int getRank(String ladder) {
-		Map<String, PermissionGroup> ladders = this.getRankLadders();
-
-		if (ladders.containsKey(ladder)) {
-			return ladders.get(ladder).getRank();
+		if (ladder == null || ladder.isEmpty()) {
+			ladder = "default";
 		}
-
-		return 0;
+		PermissionGroup group = this.getRankLadders().get(ladder);
+		return group == null ? 0 : group.getRank();
 	}
 
 	/**
@@ -456,7 +454,7 @@ public class PermissionUser extends PermissionEntity {
 	 * @return Map, key - name of ladder, group - corresponding group of that ladder
 	 */
 	public Map<String, PermissionGroup> getRankLadders() {
-		Map<String, PermissionGroup> ladders = new HashMap<>();
+		Map<String, PermissionGroup> ladders = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
 		for (PermissionGroup group : this.getParents()) {
 			if (!group.isRanked()) {

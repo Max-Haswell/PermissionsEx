@@ -46,6 +46,18 @@ public class SQLConnection implements Closeable {
 		return this.db.prepareStatement(expandQuery(query));
 	}
 
+	public void beginTransaction() throws SQLException {
+		this.db.setAutoCommit(false);
+	}
+
+	public void commit() throws SQLException {
+		this.db.commit();
+	}
+
+	public void rollback() throws SQLException {
+		this.db.rollback();
+	}
+
 	/**
 	 * Perform table name expansion on a query
 	 * Example: <pre>SELECT * FROM `{permissions}`;</pre>

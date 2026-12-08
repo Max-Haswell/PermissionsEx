@@ -581,15 +581,16 @@ public class PermissionManager {
 	}
 
 	public List<PermissionGroup> getGroups(String groupName, boolean inheritance) {
-		List<PermissionGroup> groups = new ArrayList<>();
+		Set<PermissionGroup> uniqueGroups = new LinkedHashSet<>();
 
 		for (World world : Bukkit.getServer().getWorlds()) {
-			groups.addAll(getGroups(groupName, world.getName(), inheritance));
+			uniqueGroups.addAll(getGroups(groupName, world.getName(), inheritance));
 		}
 
 		// Common space users
-		groups.addAll(getGroups(groupName, null, inheritance));
+		uniqueGroups.addAll(getGroups(groupName, null, inheritance));
 
+		List<PermissionGroup> groups = new ArrayList<>(uniqueGroups);
 		Collections.sort(groups);
 
 		return Collections.unmodifiableList(groups);
@@ -604,7 +605,14 @@ public class PermissionManager {
 	public List<PermissionGroup> getDefaultGroups(String worldName) {
 		List<PermissionGroup> defaults = new LinkedList<>();
 		for (PermissionGroup grp : getGroupList()) {
-			if (grp.isDefault(worldName) || (worldName != null && grp.isDefault(null))) {
+			boolean isDefault;
+			if (worldName == null) {
+				isDefault = grp.isDefault(null);
+			} else {
+				String worldDefault = grp.getOwnOption("default", worldName, null);
+				isDefault = worldDefault == null ? grp.isDefault(null) : Boolean.parseBoolean(worldDefault);
+			}
+			if (isDefault) {
 				defaults.add(grp);
 			}
 		}
@@ -711,9 +719,21 @@ public class PermissionManager {
 		synchronized (this) {
 			PermissionBackend previousBackend = this.backend;
 			this.clearCache();
-			this.backend = createBackend(backendName);
-			this.preloadGroups();
-			if (previousBackend != null && previousBackend != this.backend) {
+			PermissionBackend newBackend = createBackend(backendName);
+			this.backend = newBackend;
+			try {
+				this.preloadGroups();
+			} catch (RuntimeException | Error failure) {
+				this.backend = previousBackend;
+				this.clearCache();
+				try {
+					newBackend.close();
+				} catch (PermissionBackendException closeFailure) {
+					logger.warning("Could not cleanly close the failed permissions backend: " + closeFailure.getMessage());
+				}
+				throw failure;
+			}
+			if (previousBackend != null && previousBackend != newBackend) {
 				try {
 					previousBackend.close();
 				} catch (PermissionBackendException e) {

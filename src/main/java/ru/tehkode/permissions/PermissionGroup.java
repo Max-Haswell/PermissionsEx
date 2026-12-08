@@ -146,10 +146,8 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 			visitedParents.add(this.getIdentifier().toLowerCase(Locale.ROOT));
 		}
 
-		for (String parentGroup : getData().getParents(worldName)) {
-			if (parentGroup == null || parentGroup.trim().isEmpty()) {
-				continue;
-			}
+		for (PermissionGroup parent : getParents(worldName)) {
+			String parentGroup = parent.getIdentifier();
 			if (group.getIdentifier().equalsIgnoreCase(parentGroup)) {
 				return true;
 			}
@@ -157,7 +155,7 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 				continue;
 			}
 
-			if (visitedParents != null && manager.getGroup(parentGroup).isChildOf(group, worldName, visitedParents)) {
+			if (visitedParents != null && parent.isChildOf(group, worldName, visitedParents)) {
 				return true;
 			}
 		}

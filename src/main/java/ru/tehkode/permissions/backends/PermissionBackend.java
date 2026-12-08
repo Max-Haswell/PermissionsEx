@@ -242,8 +242,12 @@ public abstract class PermissionBackend {
 				PermissionsUserData data = getUserData(ident);
 				String name = data.getOption("name", null);
 				if (name != null) {
-					data.setIdentifier(name);
-					data.setOption("name", null, null);
+					if (data.setIdentifier(name)) {
+						data.setOption("name", null, null);
+					} else {
+						getLogger().warning("Could not revert UUID user " + ident + " to name " + name
+								+ " because that identifier already exists; keeping the fallback name.");
+					}
 				}
 			}
 		} finally {

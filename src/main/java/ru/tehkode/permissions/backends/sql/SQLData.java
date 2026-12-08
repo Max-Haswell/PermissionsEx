@@ -96,10 +96,21 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 				return true;
 			}
 
-			conn.prepAndBind("entity.rename.entity", identifier, this.identifier, this.type.ordinal()).execute();
-			conn.prepAndBind("entity.rename.permissions", identifier, this.identifier, this.type.ordinal()).execute();
-			conn.prepAndBind("entity.rename.inheritance", identifier, this.identifier, this.type.ordinal()).execute();
-			conn.prepAndBind("entity.rename.contextual_permissions", identifier, this.identifier, this.type.ordinal()).execute();
+			conn.beginTransaction();
+			try {
+				conn.prepAndBind("entity.rename.entity", identifier, this.identifier, this.type.ordinal()).execute();
+				conn.prepAndBind("entity.rename.permissions", identifier, this.identifier, this.type.ordinal()).execute();
+				conn.prepAndBind("entity.rename.inheritance", identifier, this.identifier, this.type.ordinal()).execute();
+				conn.prepAndBind("entity.rename.contextual_permissions", identifier, this.identifier, this.type.ordinal()).execute();
+				conn.commit();
+			} catch (SQLException failure) {
+				try {
+					conn.rollback();
+				} catch (SQLException rollbackFailure) {
+					failure.addSuppressed(rollbackFailure);
+				}
+				throw failure;
+			}
 			this.identifier = identifier;
 			backend.updateNameCache(this);
 			return true;
@@ -342,13 +353,24 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			return;
 		}
 		try (SQLConnection conn = backend.getSQL()) {
-			// clear inheritance info
-			conn.prepAndBind("entity.delete.inheritance", this.getIdentifier(), this.type.ordinal()).execute();
-			// clear permissions
-			conn.prepAndBind("entity.delete.permissions", this.getIdentifier(), this.type.ordinal()).execute();
-			conn.prepAndBind("entity.delete.contextual_permissions", this.getIdentifier(), this.type.ordinal()).execute();
-			// clear info
-			conn.prepAndBind("entity.delete.entity", this.getIdentifier(), this.type.ordinal()).execute();
+			conn.beginTransaction();
+			try {
+				// clear inheritance info
+				conn.prepAndBind("entity.delete.inheritance", this.getIdentifier(), this.type.ordinal()).execute();
+				// clear permissions
+				conn.prepAndBind("entity.delete.permissions", this.getIdentifier(), this.type.ordinal()).execute();
+				conn.prepAndBind("entity.delete.contextual_permissions", this.getIdentifier(), this.type.ordinal()).execute();
+				// clear info
+				conn.prepAndBind("entity.delete.entity", this.getIdentifier(), this.type.ordinal()).execute();
+				conn.commit();
+			} catch (SQLException failure) {
+				try {
+					conn.rollback();
+				} catch (SQLException rollbackFailure) {
+					failure.addSuppressed(rollbackFailure);
+				}
+				throw failure;
+			}
 			this.virtual.set(true);
 			backend.removeNameFromCache(this);
 		} catch (SQLException | IOException e) {
