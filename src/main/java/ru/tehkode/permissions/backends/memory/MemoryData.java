@@ -28,13 +28,13 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public List<String> getParents(String worldName) {
+	public synchronized List<String> getParents(String worldName) {
 		List<String> result = parents.get(worldName);
 		return result == null ? Collections.<String>emptyList() : result;
 	}
 
 	@Override
-	public void setParents(List<String> rawParents, String worldName) {
+	public synchronized void setParents(List<String> rawParents, String worldName) {
 		if (rawParents == null) {
 			parents.remove(worldName);
 		} else {
@@ -48,18 +48,18 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public String getIdentifier() {
+	public synchronized String getIdentifier() {
 		return name;
 	}
 
 	@Override
-	public List<String> getPermissions(String worldName) {
+	public synchronized List<String> getPermissions(String worldName) {
 		List<String> result = worldsPermissions.get(worldName);
 		return result == null ? Collections.<String>emptyList() : result;
 	}
 
 	@Override
-	public void setPermissions(List<String> permissions, String worldName) {
+	public synchronized void setPermissions(List<String> permissions, String worldName) {
 		if (permissions == null) {
 			worldsPermissions.remove(worldName);
 		} else {
@@ -69,7 +69,7 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public Map<String, List<String>> getPermissionsMap() {
+	public synchronized Map<String, List<String>> getPermissionsMap() {
 		Map<String, List<String>> result = new HashMap<>();
 		for (Map.Entry<String, List<String>> entry : worldsPermissions.entrySet()) {
 			result.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
@@ -78,7 +78,7 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public Set<String> getWorlds() {
+	public synchronized Set<String> getWorlds() {
 		Set<String> worlds = new HashSet<>();
 		addWorlds(worlds, worldsOptions.keySet());
 		addWorlds(worlds, worldsPermissions.keySet());
@@ -93,13 +93,13 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public String getOption(String option, String worldName) {
+	public synchronized String getOption(String option, String worldName) {
 		Map<String, String> options = worldsOptions.get(worldName);
 		return options == null ? null : options.get(option);
 	}
 
 	@Override
-	public void setOption(String option, String value, String worldName) {
+	public synchronized void setOption(String option, String value, String worldName) {
 		Map<String, String> options = worldsOptions.get(worldName);
 		if (value == null) {
 			if (options != null) {
@@ -117,14 +117,14 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public Map<String, String> getOptions(String worldName) {
+	public synchronized Map<String, String> getOptions(String worldName) {
 		Map<String, String> options = worldsOptions.get(worldName);
 		return options == null ? Collections.<String, String>emptyMap()
 				: Collections.unmodifiableMap(new HashMap<>(options));
 	}
 
 	@Override
-	public Map<String, Map<String, String>> getOptionsMap() {
+	public synchronized Map<String, Map<String, String>> getOptionsMap() {
 		Map<String, Map<String, String>> result = new HashMap<>();
 		for (Map.Entry<String, Map<String, String>> entry : worldsOptions.entrySet()) {
 			result.put(entry.getKey(), Collections.unmodifiableMap(new HashMap<>(entry.getValue())));
@@ -133,18 +133,18 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public boolean isVirtual() {
+	public synchronized boolean isVirtual() {
 		return virtual;
 	}
 
 	@Override
-	public void save() {
+	public synchronized void save() {
 		virtual = false;
 		backend.register(this, user);
 	}
 
 	@Override
-	public void remove() {
+	public synchronized void remove() {
 		backend.remove(this, user);
 		worldsPermissions.clear();
 		worldsOptions.clear();
@@ -153,7 +153,7 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	}
 
 	@Override
-	public Map<String, List<String>> getParentsMap() {
+	public synchronized Map<String, List<String>> getParentsMap() {
 		Map<String, List<String>> result = new HashMap<>();
 		for (Map.Entry<String, List<String>> entry : parents.entrySet()) {
 			result.put(entry.getKey(), Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
@@ -167,15 +167,15 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 		return backend.rename(this, identifier);
 	}
 
-	String getNameInternal() {
+	synchronized String getNameInternal() {
 		return name;
 	}
 
-	boolean isUser() {
+	synchronized boolean isUser() {
 		return user;
 	}
 
-	void setNameInternal(String name) {
+	synchronized void setNameInternal(String name) {
 		this.name = name;
 	}
 }
