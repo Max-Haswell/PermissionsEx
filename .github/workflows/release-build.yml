@@ -2,25 +2,32 @@ name: Release build
 
 on:
   push:
+    branches:
+      - 1.23.x
+      - arena/324fa2da-permissionsex
   pull_request:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Create a GitHub Release and attach the built JAR
+        description: Publish a GitHub Release (pushes to release branches publish automatically)
         type: boolean
         required: true
         default: false
       release_version:
-        description: Release version, for example 1.23.13
+        description: Optional explicit release version for a manual publication
         type: string
         required: false
       release_notes:
-        description: Full Markdown changelog with a changes table and verification section (required when publishing)
+        description: Optional Markdown release notes; generated automatically when omitted
         type: string
         required: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -29,6 +36,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -50,23 +59,42 @@ jobs:
       - name: Build AccountsClient dependency
         run: ./etc/build-accountsclient.sh
 
-      - name: Build a uniquely versioned stable release
+      - name: Build and verify plugin
+        id: build
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           PUBLISH_RELEASE: ${{ inputs.publish_release }}
           RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
-          # The workflow run number is monotonic for this workflow. Start after 1.23.5.
-          if [ "$PUBLISH_RELEASE" = "true" ]; then
-            if [ -z "$RELEASE_VERSION" ]; then
-              echo "release_version is required when publish_release is enabled" >&2
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            PUBLISH_RELEASE=true
+            LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("STABLE-")))[0].tag_name // ""')
+            LATEST_VERSION=${LATEST_TAG#STABLE-}
+            if [[ "$LATEST_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((${BASH_REMATCH[3]} + 1))"
+            else
+              echo "Could not read a stable release version from '$LATEST_TAG'" >&2
               exit 2
             fi
-            VERSION="$RELEASE_VERSION"
+          elif [ "$PUBLISH_RELEASE" = "true" ]; then
+            if [ -n "$RELEASE_VERSION" ]; then
+              VERSION="$RELEASE_VERSION"
+            else
+              LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("STABLE-")))[0].tag_name // ""')
+              LATEST_VERSION=${LATEST_TAG#STABLE-}
+              if [[ "$LATEST_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+                VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((${BASH_REMATCH[3]} + 1))"
+              else
+                echo "release_version is required because no stable release tag was found" >&2
+                exit 2
+              fi
+            fi
           else
             VERSION="1.23.$((5 + GITHUB_RUN_NUMBER))"
           fi
           echo "PEX_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "PEX_PUBLISH_RELEASE=$PUBLISH_RELEASE" >> "$GITHUB_ENV"
           echo "Building PermissionsEx $VERSION"
           set +e
           mvn -B -ntp -Drevision="$VERSION" clean verify 2>&1 | tee "$RUNNER_TEMP/maven-build.log"
@@ -92,18 +120,70 @@ jobs:
           retention-days: 90
 
       - name: Publish GitHub Release
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_VERSION: ${{ env.PEX_VERSION }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
+        shell: bash
         run: |
-          if [ -z "$RELEASE_NOTES" ]; then
-            echo "release_notes is required when publishing. Include a changes table and verification section." >&2
-            exit 2
-          fi
           TAG="STABLE-${RELEASE_VERSION}"
+          if [ -z "$RELEASE_NOTES" ]; then
+            LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq 'map(select(.tag_name | startswith("STABLE-")))[0].tag_name // ""')
+            git fetch --tags --force
+            if [ -n "$LATEST_TAG" ] && git rev-parse -q --verify "refs/tags/$LATEST_TAG" >/dev/null; then
+              RANGE="$LATEST_TAG..$GITHUB_SHA"
+            else
+              RANGE="$GITHUB_SHA"
+            fi
+            python3 - "$RUNNER_TEMP/release-notes.md" "$RANGE" "$RELEASE_VERSION" <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          output_path, revision_range, version = sys.argv[1:]
+          subjects = subprocess.check_output(
+              ["git", "log", "--reverse", "--format=%s", revision_range],
+              universal_newlines=True
+          ).splitlines()
+          if not subjects:
+              subjects = ["PermissionsEx " + version]
+
+          def category(subject):
+              lower = subject.lower()
+              if lower.startswith(("feat", "add", "implement")):
+                  return "Добавлено"
+              if lower.startswith(("fix", "bug")):
+                  return "Исправлено"
+              if lower.startswith(("docs", "doc:")):
+                  return "Документировано"
+              return "Изменено"
+
+          with open(output_path, "w", encoding="utf-8") as notes:
+              notes.write("## Внесённые изменения\n\n")
+              notes.write("| # | Тип | Описание изменения |\n|---:|---|---|\n")
+              for index, subject in enumerate(subjects, 1):
+                  safe_subject = subject.replace("|", "\\|").replace("\n", " ")
+                  notes.write("| {} | {} | {} |\n".format(index, category(subject), safe_subject))
+              notes.write("\n## Проверено\n\n")
+              notes.write("| # | Тип | Описание проверки |\n|---:|---|---|\n")
+              notes.write("| 1 | Успешно | `mvn clean verify` прошёл в GitHub Actions. |\n")
+              notes.write("| 2 | Артефакт | `PermissionsEx-{}.jar`, коммит `{}`. |\n".format(
+                  version, os.environ.get("GITHUB_SHA", "")[:7]
+              ))
+              run_url = "{}/{}/actions/runs/{}".format(
+                  os.environ.get("GITHUB_SERVER_URL", "https://github.com"),
+                  os.environ.get("GITHUB_REPOSITORY", ""),
+                  os.environ.get("GITHUB_RUN_ID", "")
+              )
+              notes.write("\nСборка: [{}]({})\n".format(os.environ.get("GITHUB_RUN_ID", ""), run_url))
+          PY
+            NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          else
+            NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+            printf '%s\n' "$RELEASE_NOTES" > "$NOTES_FILE"
+          fi
           gh release create "$TAG" "target/PermissionsEx-${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
             --title "PermissionsEx ${RELEASE_VERSION}" \
-            --notes "$RELEASE_NOTES"
+            --notes-file "$NOTES_FILE"
