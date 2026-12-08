@@ -170,15 +170,23 @@ jobs:
                       groups.append("Заменены устаревшие настройки загрузчика обновлений на параметр `update-check`.")
               if any("ContextualPermissionsData.java" in path or "/api/" in path for path in paths):
                   groups.append("Добавлены API-контексты, типизированные ссылки субъектов, снимки данных и диагностика проверок прав.")
-              if any("backends/sql/" in path or "/sql/" in path for path in paths):
-                  groups.append("Обновлено SQL-хранилище контекстных прав, их порядок, сравнение и миграция схемы.")
+              if any(path.endswith("SQLBackend.java") for path in paths):
+                  groups.append("Исправлена обработка ошибок SQL, кэша субъектов и наследования миров; обновлена обработка частично созданных схем.")
+              if any(path.endswith("SQLData.java") for path in paths):
+                  groups.append("Исправлена обработка конкурентного создания и удаления субъектов в SQL-хранилище.")
+              if any(path.endswith("MultiBackend.java") for path in paths):
+                  groups.append("Исправлено объединение наследования миров и освобождение вложенных backend-хранилищ.")
               if any(path.endswith("BackendDataTransfer.java") for path in paths):
-                  groups.append("Исправлен перенос контекстных прав между backend-хранилищами.")
+                  groups.append("Импорт данных теперь заменяет состояние субъекта в целевом backend без сохранения отсутствующих в источнике записей.")
               if any(path.endswith("FileData.java") for path in paths):
                   groups.append("Исправлена обработка прав, заданных только для отдельного мира, и файлового хранилища.")
-              if any(path.endswith("PermissionManager.java") or path.endswith("PermissionEntity.java") for path in paths):
-                  groups.append("Улучшены проверки прав, асинхронные операции и корректное завершение фоновых задач.")
-              if any(path.startswith("src/test/") for path in paths):
+              if any(path.endswith("PermissionEntity.java") for path in paths):
+                  groups.append("Устранены дубликаты временных прав, гонки таймеров и небезопасный доступ к спискам временных прав.")
+              if any(path.endswith("PermissionManager.java") for path in paths):
+                  groups.append("При смене backend корректно закрывается предыдущее хранилище.")
+              if any(path.endswith("MultiBackendTest.java") for path in paths):
+                  groups.append("Добавлены регрессионные тесты приоритета и объединения MultiBackend.")
+              if any(path.startswith("src/test/") and "/api/" in path for path in paths):
                   groups.append("Добавлены автоматические тесты новых API и сравнения версий.")
               if any(path.endswith("Updater.java") or path == "pom.xml" for path in paths):
                   groups.append("Удалён устаревший загрузчик с BukkitDev; обновления проверяются через GitHub без автоустановки.")
