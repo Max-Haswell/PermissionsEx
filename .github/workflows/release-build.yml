@@ -198,24 +198,17 @@ jobs:
           if not changes:
               changes = [(os.environ.get("GITHUB_SHA", ""), "Внесены улучшения и исправления в PermissionsEx.")]
 
-          def category(description):
-              if "Исправлен" in description or "Исправлена" in description or "Исправлены" in description:
-                  return "Исправлено"
-              if "Добавлен" in description or "Добавлена" in description or "Добавлены" in description:
-                  return "Добавлено"
-              return "Изменено"
-
           with open(output_path, "w", encoding="utf-8") as notes:
-              notes.write("## Внесённые изменения\n\n")
-              notes.write("| # | Тип | Описание изменения |\n|---:|---|---|\n")
+              notes.write("**Внесённые изменения**\n\n")
+              notes.write("| # | Описание изменения | Коммит |\n|---:|---|---|\n")
               repository_url = "{}/{}".format(
                   os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/"),
                   os.environ.get("GITHUB_REPOSITORY", "")
               )
               for index, (commit, description) in enumerate(changes, 1):
                   commit_link = "[{}]({}/commit/{})".format(commit[:7], repository_url, commit)
-                  notes.write("| {} | {} | {} — {} |\n".format(
-                      index, category(description), commit_link, description
+                  notes.write("| {} | {} | {} |\n".format(
+                      index, description, commit_link
                   ))
           PY
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
@@ -223,6 +216,15 @@ jobs:
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
             printf '%s\n' "$RELEASE_NOTES" > "$NOTES_FILE"
           fi
+          cat >> "$NOTES_FILE" <<'INSTALLATION'
+
+          **Установка**
+
+          1. Скачайте JAR-файл PermissionsEx из раздела Assets этого релиза.
+          2. Остановите сервер.
+          3. Поместите JAR в папку `plugins/`, заменив предыдущий JAR PermissionsEx. Не удаляйте папку `plugins/PermissionsEx/` с настройками и данными.
+          4. Запустите сервер и проверьте консоль на ошибки.
+          INSTALLATION
           gh release create "$TAG" "target/PermissionsEx-v${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
             --title "PermissionsEx ${RELEASE_VERSION}" \
