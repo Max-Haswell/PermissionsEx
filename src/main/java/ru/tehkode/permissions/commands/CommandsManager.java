@@ -88,6 +88,7 @@ public class CommandsManager {
 			CommandBinding binding = entry.getValue();
 			binding.setParams(syntax.getMatchedArguments(arguments));
 			selectedBinding = binding;
+			argumentsLength = syntax.getRegexp().length();
 		}
 
 		if (selectedBinding == null) { // there is fitting handler
