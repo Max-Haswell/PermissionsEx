@@ -46,6 +46,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
@@ -61,7 +62,7 @@ public class PermissionManager {
 	private final PermissionsExConfig config;
 	private final NativeInterface nativeI;
 	private final Logger logger;
-	protected ScheduledExecutorService executor;
+	protected volatile ScheduledExecutorService executor;
 	private volatile ExecutorService asyncExecutor;
 	private final List<PermissionCheckListener> permissionCheckListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, ScheduledFuture<?>> clearTimedGroupsTasks = new HashMap<>();
@@ -95,17 +96,33 @@ public class PermissionManager {
 	}
 
 	void scheduleTimedGroupsCheck(long nextExpiration, final String identifier) {
-		ScheduledFuture<?> future = clearTimedGroupsTasks.get(identifier);
-		long newDelay = (nextExpiration - (System.currentTimeMillis() / 1000));
+		final long newDelay = Math.max(0L, nextExpiration - (System.currentTimeMillis() / 1000L));
+		synchronized (clearTimedGroupsTasks) {
+			ScheduledFuture<?> future = clearTimedGroupsTasks.get(identifier);
+			if (future != null && !future.isDone() && future.getDelay(TimeUnit.SECONDS) <= newDelay) {
+				return;
+			}
+			if (future != null) {
+				future.cancel(false);
+			}
 
-		if (future == null || future.isDone() || future.getDelay(TimeUnit.SECONDS) > newDelay) {
-			clearTimedGroupsTasks.put(identifier, executor.schedule(new Runnable() {
+			final ScheduledFuture<?>[] scheduled = new ScheduledFuture<?>[1];
+			Runnable task = new Runnable() {
 				@Override
 				public void run() {
-					getUser(identifier).updateTimedGroups();
-					clearTimedGroupsTasks.remove(identifier);
+					synchronized (clearTimedGroupsTasks) {
+						if (clearTimedGroupsTasks.get(identifier) != scheduled[0]) {
+							return; // Stale task from a reset or a replaced expiration.
+						}
+						clearTimedGroupsTasks.remove(identifier);
+					}
+					if (!Thread.currentThread().isInterrupted()) {
+						getUser(identifier).updateTimedGroups();
+					}
 				}
-			}, newDelay, TimeUnit.SECONDS));
+			};
+			scheduled[0] = executor.schedule(task, newDelay, TimeUnit.SECONDS);
+			clearTimedGroupsTasks.put(identifier, scheduled[0]);
 		}
 	}
 
@@ -786,11 +803,20 @@ public class PermissionManager {
 	}
 
 	public void initTimer() {
-		if (executor != null) {
-			executor.shutdown();
-		}
+		synchronized (clearTimedGroupsTasks) {
+			for (ScheduledFuture<?> future : clearTimedGroupsTasks.values()) {
+				future.cancel(true);
+			}
+			clearTimedGroupsTasks.clear();
+			if (executor != null) {
+				executor.shutdownNow();
+			}
 
-		executor = Executors.newSingleThreadScheduledExecutor();
+			ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1);
+			timer.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+			timer.setContinueExistingPeriodicTasksAfterShutdownPolicy(false);
+			executor = timer;
+		}
 	}
 
 	protected void clearCache() {
