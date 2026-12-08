@@ -32,6 +32,26 @@ public class MemoryBackendTest {
 	}
 
 	@Test
+	public void renamesPersistedGroupsAndRejectsNameCollisions() throws Exception {
+		MemoryBackend backend = new MemoryBackend(null, null);
+		try {
+			PermissionsGroupData original = backend.getGroupData("old-name");
+			original.setOption("prefix", "[O]", null);
+			assertTrue(original.setIdentifier("NEW-NAME"));
+			assertTrue(backend.hasGroup("new-name"));
+			assertFalse(backend.hasGroup("old-name"));
+			assertEquals("[O]", backend.getGroupData("new-name").getOption("prefix", null));
+
+			PermissionsGroupData collision = backend.getGroupData("taken");
+			collision.setOption("prefix", "[T]", null);
+			assertFalse(original.setIdentifier("taken"));
+			assertEquals("NEW-NAME", original.getIdentifier());
+		} finally {
+			backend.close();
+		}
+	}
+
+	@Test
 	public void snapshotsInputListsAndEnumeratesDataWorlds() throws Exception {
 		MemoryBackend backend = new MemoryBackend(null, null);
 		try {

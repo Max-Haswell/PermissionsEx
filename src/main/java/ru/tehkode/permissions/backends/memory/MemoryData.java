@@ -163,7 +163,7 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 
 	@Override
 	public boolean setIdentifier(String identifier) {
-		if (!user || identifier == null || identifier.trim().isEmpty()) return false;
+		if (identifier == null || identifier.trim().isEmpty()) return false;
 		return backend.rename(this, identifier);
 	}
 
