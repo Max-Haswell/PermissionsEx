@@ -300,7 +300,7 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 
 	@Override
 	public int compareTo(PermissionGroup o) {
-		return Integer.compare(this.getWeight(), o.getWeight());
+		return Integer.valueOf(this.getWeight()).compareTo(o.getWeight());
 	}
 
 	// -- Compatibility methods
