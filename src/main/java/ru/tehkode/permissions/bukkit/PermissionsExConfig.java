@@ -23,8 +23,7 @@ public class PermissionsExConfig {
 	private final boolean createUserRecords;
 	private final boolean saveDefaultGroup;
 	private final String defaultBackend;
-	private final boolean updaterEnabled;
-	private final boolean alwaysUpdate;
+	private final boolean updateCheckEnabled;
 	private final boolean informPlayers;
 	private final List<String> serverTags;
 	private final String basedir;
@@ -41,8 +40,10 @@ public class PermissionsExConfig {
 		this.createUserRecords = getBoolean("permissions.createUserRecords", false);
 		this.saveDefaultGroup = getBoolean("permissions.save-default-group", false);
 		this.defaultBackend = getString("permissions.backend", PermissionBackend.DEFAULT_BACKEND);
-		this.updaterEnabled = getBoolean("updater", true);
-		this.alwaysUpdate = getBoolean("alwaysUpdate", false);
+		this.updateCheckEnabled = getBoolean("update-check", true);
+		// Retire the old BukkitDev downloader options. Updates are now checked against GitHub and never auto-installed.
+		config.set("updater", null);
+		config.set("alwaysUpdate", null);
 		this.informPlayers = getBoolean("permissions.informplayers.changes", false);
 		this.basedir = getString("permissions.basedir", "plugins/PermissionsEx");
 	}
@@ -104,12 +105,8 @@ public class PermissionsExConfig {
 		return saveDefaultGroup;
 	}
 
-	public boolean updaterEnabled() {
-		return updaterEnabled;
-	}
-
-	public boolean alwaysUpdate() {
-		return alwaysUpdate;
+	public boolean updateCheckEnabled() {
+		return updateCheckEnabled;
 	}
 
 	public boolean informPlayers() {

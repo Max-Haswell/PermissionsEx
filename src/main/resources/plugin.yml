@@ -91,3 +91,6 @@ permissions:
     permissionsex.disabled:
         description: Apply this permission to players who should not have pex regex-based permission matching apply
         default: false
+    permissionsex.update:
+        description: Receive PermissionsEx update notifications
+        default: op
