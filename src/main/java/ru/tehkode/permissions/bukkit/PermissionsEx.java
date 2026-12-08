@@ -153,7 +153,7 @@ public class PermissionsEx extends JavaPlugin implements NativeInterface {
 		try {
 			StringBuilder contents = new StringBuilder();
 			String line;
-			while ((line = reader.readLine()) != null) contents.append(line).append('\\n');
+			while ((line = reader.readLine()) != null) contents.append(line).append('\n');
 			return contents.toString();
 		} finally {
 			reader.close();
