@@ -25,13 +25,11 @@ final class GitHubReleaseChecker implements Listener {
 			"https://api.github.com/repos/Max-Haswell/PermissionsEx/releases/latest";
 	private static final String RELEASES_PAGE_URL = "https://github.com/Max-Haswell/PermissionsEx/releases";
 	private static final Pattern TAG_PATTERN = Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-	private static final Pattern URL_PATTERN = Pattern.compile("\"html_url\"\\s*:\\s*\"([^\"]+)\"");
 	private static final Pattern VERSION_PATTERN = Pattern.compile("[0-9]+(?:\\.[0-9]+)+");
 
 	private final PermissionsEx plugin;
 	private final ExecutorService executor;
 	private volatile String availableVersion;
-	private volatile String releaseUrl;
 
 	GitHubReleaseChecker(PermissionsEx plugin) {
 		this.plugin = plugin;
@@ -76,9 +74,8 @@ final class GitHubReleaseChecker implements Listener {
 
 			String response = readResponse(connection.getInputStream());
 			String tag = extract(TAG_PATTERN, response);
-			String url = extract(URL_PATTERN, response);
-			if (tag == null || url == null) {
-				plugin.getLogger().fine("GitHub latest-release response did not contain a tag and release URL");
+			if (tag == null) {
+				plugin.getLogger().fine("GitHub latest-release response did not contain a tag");
 				return;
 			}
 
@@ -89,7 +86,6 @@ final class GitHubReleaseChecker implements Listener {
 			}
 
 			availableVersion = remoteVersion;
-			releaseUrl = url;
 			plugin.getServer().getScheduler().runTask(plugin, new Runnable() {
 				@Override
 				public void run() {
@@ -170,37 +166,57 @@ final class GitHubReleaseChecker implements Listener {
 		return language != null && "ru".equalsIgnoreCase(language.trim());
 	}
 
-	static String formatConsoleMessage(String version, String url, boolean russian) {
-		String link = "[" + RELEASES_PAGE_URL + "](" + url + ")";
+	static String[] formatConsoleMessages(String availableVersion, String installedVersion, boolean russian) {
+		String newest = "v" + findVersion(availableVersion);
+		String installed = "v" + findVersion(installedVersion);
+		String link = "[" + RELEASES_PAGE_URL + "](" + RELEASES_PAGE_URL + ")";
 		return russian
-				? "Доступно обновление " + version + ". Скачать: " + link
-				: "Update " + version + " is available. Download: " + link;
+				? new String[] {
+						"Доступна новая версия PermissionsEx: " + newest + " (у вас " + installed + ").",
+						"Скачать: " + link
+				}
+				: new String[] {
+						"A new version of PermissionsEx is available: " + newest + " (you have " + installed + ").",
+						"Download: " + link
+				};
+	}
+
+	private String[] formatPlayerMessages(boolean russian) {
+		String newest = "v" + availableVersion;
+		String installed = "v" + findVersion(plugin.getDescription().getVersion());
+		return russian
+				? new String[] {
+						ChatColor.YELLOW + "[PermissionsEx] Доступна новая версия PermissionsEx: "
+								+ ChatColor.WHITE + newest + ChatColor.YELLOW + " (у вас "
+								+ ChatColor.WHITE + installed + ChatColor.YELLOW + ").",
+						ChatColor.YELLOW + "[PermissionsEx] Скачать: " + ChatColor.AQUA + RELEASES_PAGE_URL
+				}
+				: new String[] {
+						ChatColor.YELLOW + "[PermissionsEx] A new version of PermissionsEx is available: "
+								+ ChatColor.WHITE + newest + ChatColor.YELLOW + " (you have "
+								+ ChatColor.WHITE + installed + ChatColor.YELLOW + ").",
+						ChatColor.YELLOW + "[PermissionsEx] Download: " + ChatColor.AQUA + RELEASES_PAGE_URL
+				};
 	}
 
 	private void announceToOnlineAdmins() {
 		boolean russian = isRussian();
-		String plain = formatConsoleMessage(availableVersion, releaseUrl, russian);
-		String colored = russian
-				? ChatColor.YELLOW + "[PermissionsEx] Доступно обновление " + ChatColor.WHITE + availableVersion
-						+ ChatColor.YELLOW + ". Скачать: " + ChatColor.AQUA + releaseUrl
-				: ChatColor.YELLOW + "[PermissionsEx] Update " + ChatColor.WHITE + availableVersion
-						+ ChatColor.YELLOW + " is available. Download: " + ChatColor.AQUA + releaseUrl;
-		plugin.getLogger().warning(plain);
+		String[] messages = formatConsoleMessages(availableVersion, plugin.getDescription().getVersion(), russian);
+		for (String message : messages) plugin.getLogger().warning(message);
+
+		String[] playerMessages = formatPlayerMessages(russian);
 		for (Player player : plugin.getServer().getOnlinePlayers()) {
-			if (player.isOp() || player.hasPermission("permissionsex.update")) player.sendMessage(colored);
+			if (player.isOp() || player.hasPermission("permissionsex.update")) {
+				for (String message : playerMessages) player.sendMessage(message);
+			}
 		}
 	}
 
 	@EventHandler
 	public void onPlayerJoin(PlayerJoinEvent event) {
 		if (availableVersion != null && (event.getPlayer().isOp() || event.getPlayer().hasPermission("permissionsex.update"))) {
-			boolean russian = isRussian();
-			String colored = russian
-					? ChatColor.YELLOW + "[PermissionsEx] Доступно обновление " + ChatColor.WHITE + availableVersion
-							+ ChatColor.YELLOW + ". Скачать: " + ChatColor.AQUA + releaseUrl
-					: ChatColor.YELLOW + "[PermissionsEx] Update " + ChatColor.WHITE + availableVersion
-							+ ChatColor.YELLOW + " is available. Download: " + ChatColor.AQUA + releaseUrl;
-			event.getPlayer().sendMessage(colored);
+			for (String message : formatPlayerMessages(isRussian())) event.getPlayer().sendMessage(message);
 		}
 	}
+
 }

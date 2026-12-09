@@ -2,6 +2,7 @@ package ru.tehkode.permissions.bukkit;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -24,19 +25,18 @@ public class GitHubReleaseCheckerTest {
 	}
 
 	@Test
-	public void consoleMessageUsesOnePrefixFromThePluginLoggerAndReleasePageLabel() {
-		String releaseTag = "https://github.com/Max-Haswell/PermissionsEx/releases/tag/v1.23.31";
-		String message = GitHubReleaseChecker.formatConsoleMessage("1.23.31", releaseTag, false);
-
-		assertEquals("Update 1.23.31 is available. Download: "
-				+ "[https://github.com/Max-Haswell/PermissionsEx/releases](" + releaseTag + ")", message);
-		assertFalse(message.contains("[PermissionsEx]"));
+	public void formatsTwoRussianConsoleLinesWithCurrentAndLatestVersions() {
+		assertArrayEquals(new String[] {
+				"Доступна новая версия PermissionsEx: v1.23.40 (у вас v1.23.39).",
+				"Скачать: [https://github.com/Max-Haswell/PermissionsEx/releases](https://github.com/Max-Haswell/PermissionsEx/releases)"
+		}, GitHubReleaseChecker.formatConsoleMessages("v1.23.40", "1.23.39", true));
 	}
 
 	@Test
-	public void consoleMessageIsRussianWhenRequested() {
-		String message = GitHubReleaseChecker.formatConsoleMessage("1.23.31",
-				"https://github.com/Max-Haswell/PermissionsEx/releases/tag/v1.23.31", true);
-		assertTrue(message.startsWith("Доступно обновление 1.23.31."));
+	public void formatsTwoEnglishConsoleLinesWithCurrentAndLatestVersions() {
+		assertArrayEquals(new String[] {
+				"A new version of PermissionsEx is available: v1.23.40 (you have v1.23.39).",
+				"Download: [https://github.com/Max-Haswell/PermissionsEx/releases](https://github.com/Max-Haswell/PermissionsEx/releases)"
+		}, GitHubReleaseChecker.formatConsoleMessages("1.23.40", "v1.23.39", false));
 	}
 }
