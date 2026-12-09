@@ -1,11 +1,5 @@
 package ru.tehkode.permissions.bukkit;
 
-import org.bukkit.ChatColor;
-import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -20,7 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Read-only checker for the latest stable GitHub release. */
-final class GitHubReleaseChecker implements Listener {
+final class GitHubReleaseChecker {
 	private static final String LATEST_RELEASE_API =
 			"https://api.github.com/repos/Max-Haswell/PermissionsEx/releases/latest";
 	private static final String RELEASES_PAGE_URL = "https://github.com/Max-Haswell/PermissionsEx/releases";
@@ -44,7 +38,6 @@ final class GitHubReleaseChecker implements Listener {
 	}
 
 	void start() {
-		plugin.getServer().getPluginManager().registerEvents(this, plugin);
 		executor.submit(new Runnable() {
 			@Override
 			public void run() {
@@ -89,7 +82,7 @@ final class GitHubReleaseChecker implements Listener {
 			plugin.getServer().getScheduler().runTask(plugin, new Runnable() {
 				@Override
 				public void run() {
-					announceToOnlineAdmins();
+					announceToConsole();
 				}
 			});
 		} catch (Exception e) {
@@ -166,57 +159,18 @@ final class GitHubReleaseChecker implements Listener {
 		return language != null && "ru".equalsIgnoreCase(language.trim());
 	}
 
-	static String[] formatConsoleMessages(String availableVersion, String installedVersion, boolean russian) {
+	static String formatConsoleMessage(String availableVersion, String installedVersion, boolean russian) {
 		String newest = "v" + findVersion(availableVersion);
 		String installed = "v" + findVersion(installedVersion);
 		String link = RELEASES_PAGE_URL;
 		return russian
-				? new String[] {
-						"Доступна новая версия PermissionsEx: " + newest + " (у вас " + installed + ").",
-						"Скачать: " + link
-				}
-				: new String[] {
-						"A new version of PermissionsEx is available: " + newest + " (you have " + installed + ").",
-						"Download: " + link
-				};
+				? "Доступна новая версия PermissionsEx: " + newest + " (у вас " + installed + "). Скачать: " + link
+				: "A new version of PermissionsEx is available: " + newest + " (you have " + installed + "). Download: " + link;
 	}
 
-	private String[] formatPlayerMessages(boolean russian) {
-		String newest = "v" + availableVersion;
-		String installed = "v" + findVersion(plugin.getDescription().getVersion());
-		return russian
-				? new String[] {
-						ChatColor.YELLOW + "[PermissionsEx] Доступна новая версия PermissionsEx: "
-								+ ChatColor.WHITE + newest + ChatColor.YELLOW + " (у вас "
-								+ ChatColor.WHITE + installed + ChatColor.YELLOW + ").",
-						ChatColor.YELLOW + "[PermissionsEx] Скачать: " + ChatColor.AQUA + RELEASES_PAGE_URL
-				}
-				: new String[] {
-						ChatColor.YELLOW + "[PermissionsEx] A new version of PermissionsEx is available: "
-								+ ChatColor.WHITE + newest + ChatColor.YELLOW + " (you have "
-								+ ChatColor.WHITE + installed + ChatColor.YELLOW + ").",
-						ChatColor.YELLOW + "[PermissionsEx] Download: " + ChatColor.AQUA + RELEASES_PAGE_URL
-				};
-	}
-
-	private void announceToOnlineAdmins() {
-		boolean russian = isRussian();
-		String[] messages = formatConsoleMessages(availableVersion, plugin.getDescription().getVersion(), russian);
-		for (String message : messages) plugin.getLogger().warning(message);
-
-		String[] playerMessages = formatPlayerMessages(russian);
-		for (Player player : plugin.getServer().getOnlinePlayers()) {
-			if (player.isOp() || player.hasPermission("permissionsex.update")) {
-				for (String message : playerMessages) player.sendMessage(message);
-			}
-		}
-	}
-
-	@EventHandler
-	public void onPlayerJoin(PlayerJoinEvent event) {
-		if (availableVersion != null && (event.getPlayer().isOp() || event.getPlayer().hasPermission("permissionsex.update"))) {
-			for (String message : formatPlayerMessages(isRussian())) event.getPlayer().sendMessage(message);
-		}
+	private void announceToConsole() {
+		String message = formatConsoleMessage(availableVersion, plugin.getDescription().getVersion(), isRussian());
+		plugin.getLogger().warning(message);
 	}
 
 }
