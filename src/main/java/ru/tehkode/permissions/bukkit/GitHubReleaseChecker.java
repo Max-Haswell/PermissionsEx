@@ -169,7 +169,7 @@ final class GitHubReleaseChecker implements Listener {
 	static String[] formatConsoleMessages(String availableVersion, String installedVersion, boolean russian) {
 		String newest = "v" + findVersion(availableVersion);
 		String installed = "v" + findVersion(installedVersion);
-		String link = "[" + RELEASES_PAGE_URL + "](" + RELEASES_PAGE_URL + ")";
+		String link = RELEASES_PAGE_URL;
 		return russian
 				? new String[] {
 						"Доступна новая версия PermissionsEx: " + newest + " (у вас " + installed + ").",

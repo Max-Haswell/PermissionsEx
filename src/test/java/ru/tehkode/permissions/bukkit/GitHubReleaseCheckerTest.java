@@ -28,7 +28,7 @@ public class GitHubReleaseCheckerTest {
 	public void formatsTwoRussianConsoleLinesWithCurrentAndLatestVersions() {
 		assertArrayEquals(new String[] {
 				"Доступна новая версия PermissionsEx: v1.23.40 (у вас v1.23.39).",
-				"Скачать: [https://github.com/Max-Haswell/PermissionsEx/releases](https://github.com/Max-Haswell/PermissionsEx/releases)"
+				"Скачать: https://github.com/Max-Haswell/PermissionsEx/releases"
 		}, GitHubReleaseChecker.formatConsoleMessages("v1.23.40", "1.23.39", true));
 	}
 
@@ -36,7 +36,7 @@ public class GitHubReleaseCheckerTest {
 	public void formatsTwoEnglishConsoleLinesWithCurrentAndLatestVersions() {
 		assertArrayEquals(new String[] {
 				"A new version of PermissionsEx is available: v1.23.40 (you have v1.23.39).",
-				"Download: [https://github.com/Max-Haswell/PermissionsEx/releases](https://github.com/Max-Haswell/PermissionsEx/releases)"
+				"Download: https://github.com/Max-Haswell/PermissionsEx/releases"
 		}, GitHubReleaseChecker.formatConsoleMessages("1.23.40", "v1.23.39", false));
 	}
 }
