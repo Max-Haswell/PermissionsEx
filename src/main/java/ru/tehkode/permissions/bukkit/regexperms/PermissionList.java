@@ -152,6 +152,7 @@ public class PermissionList extends HashMap<String, Permission> {
 		Permission previous = super.get(key);
 		if (previous != null) {
 			removeAllChildren(previous.getName());
+			getFieldReplacer(previous).set(previous, new LinkedHashMap<>(previous.getChildren()));
 		}
 		registerPermission(permission);
 		return super.put(key, permission);

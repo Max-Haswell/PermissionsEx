@@ -392,7 +392,7 @@ public class PermissionsEx extends JavaPlugin implements NativeInterface {
 	public static boolean isAvailable() {
 		Plugin plugin = getPlugin();
 
-		return plugin.isEnabled() && ((PermissionsEx) plugin).permissionsManager != null;
+		return plugin != null && plugin.isEnabled() && ((PermissionsEx) plugin).permissionsManager != null;
 	}
 
 	public static PermissionManager getPermissionManager() {
