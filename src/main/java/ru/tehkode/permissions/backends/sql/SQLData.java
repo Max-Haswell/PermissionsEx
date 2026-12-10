@@ -481,7 +481,6 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			conn.rollback();
 		} catch (SQLException rollbackFailure) {
 			backend.getLogger().log(Level.WARNING, "Failed to roll back SQL data update", rollbackFailure);
-			failure.addSuppressed(rollbackFailure);
 		}
 	}
 

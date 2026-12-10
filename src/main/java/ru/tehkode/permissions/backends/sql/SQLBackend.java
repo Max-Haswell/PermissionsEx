@@ -593,7 +593,6 @@ public class SQLBackend extends PermissionBackend {
 					conn.rollback();
 				} catch (SQLException rollbackFailure) {
 					getLogger().log(Level.WARNING, "Failed to roll back SQL world inheritance update", rollbackFailure);
-					failure.addSuppressed(rollbackFailure);
 				}
 				throw failure;
 			}
