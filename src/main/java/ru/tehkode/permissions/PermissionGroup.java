@@ -116,12 +116,12 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 	 *
 	 * @param rankLadder Name of rank ladder
 	 */
-	public void setRankLadder(String rankLadder) {
-		if (rankLadder.isEmpty() || rankLadder.equals("default")) {
-			rankLadder = null;
-		}
+	static String normalizeRankLadder(String rankLadder) {
+		return rankLadder == null || rankLadder.isEmpty() || rankLadder.equals("default") ? null : rankLadder;
+	}
 
-		this.setOption("rank-ladder", rankLadder);
+	public void setRankLadder(String rankLadder) {
+		this.setOption("rank-ladder", normalizeRankLadder(rankLadder));
 
 		this.callEvent(PermissionEntityEvent.Action.RANK_CHANGED);
 	}
