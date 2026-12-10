@@ -177,7 +177,7 @@ public class GroupCommands extends PermissionsCommand {
 		}
 
 		if (args.get("parents") != null) {
-			String[] parents = args.get("parents").split(",");
+			List<String> parents = splitCommaSeparated(args.get("parents"));
 			List<PermissionGroup> groups = new LinkedList<>();
 
 			for (String parent : parents) {
@@ -268,7 +268,7 @@ public class GroupCommands extends PermissionsCommand {
 		}
 
 		if (args.get("parents") != null) {
-			String[] parents = args.get("parents").split(",");
+			List<String> parents = splitCommaSeparated(args.get("parents"));
 			List<PermissionGroup> groups = new LinkedList<>();
 
 			for (String parent : parents) {
@@ -303,7 +303,7 @@ public class GroupCommands extends PermissionsCommand {
 		}
 
 		if (args.get("parents") != null) {
-			String[] parents = args.get("parents").split(",");
+			List<String> parents = splitCommaSeparated(args.get("parents"));
 			List<PermissionGroup> groups = new LinkedList<>(group.getOwnParents(worldName));
 
 			for (String parent : parents) {
@@ -338,7 +338,7 @@ public class GroupCommands extends PermissionsCommand {
 		}
 
 		if (args.get("parents") != null) {
-			String[] parents = args.get("parents").split(",");
+			List<String> parents = splitCommaSeparated(args.get("parents"));
 			List<PermissionGroup> groups = new LinkedList<>(group.getOwnParents(worldName));
 
 			for (String parent : parents) {
@@ -604,13 +604,7 @@ public class GroupCommands extends PermissionsCommand {
 		String groupName = this.autoCompleteGroupName(args.get("group"));
 		String worldName = this.autoCompleteWorldName(args.get("world"));
 
-		String users[];
-
-		if (!args.get("user").contains(",")) {
-			users = new String[]{args.get("user")};
-		} else {
-			users = args.get("user").split(",");
-		}
+		List<String> users = splitCommaSeparated(args.get("user"));
 
 		for (String userName : users) {
 			userName = this.autoCompletePlayerName(userName);
@@ -636,13 +630,7 @@ public class GroupCommands extends PermissionsCommand {
 		String groupName = this.autoCompleteGroupName(args.get("group"));
 		String worldName = this.autoCompleteWorldName(args.get("world"));
 
-		String users[];
-
-		if (!args.get("user").contains(",")) {
-			users = new String[]{args.get("user")};
-		} else {
-			users = args.get("user").split(",");
-		}
+		List<String> users = splitCommaSeparated(args.get("user"));
 
 		for (String userName : users) {
 			userName = this.autoCompletePlayerName(userName);

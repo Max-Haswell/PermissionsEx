@@ -98,18 +98,17 @@ public class WorldCommands extends PermissionsCommand {
 			return;
 		}
 
-		List<String> parents = new ArrayList<>();
-		String parentWorlds = args.get("parentWorlds");
-		if (parentWorlds.contains(",")) {
-			for (String world : parentWorlds.split(",")) {
-				world = this.autoCompleteWorldName(world, "parentWorlds");
-				if (!parents.contains(world)) {
-					parents.add(world.trim());
+			List<String> parents = new ArrayList<>();
+			for (String world : splitCommaSeparated(args.get("parentWorlds"))) {
+				String parentWorld = this.autoCompleteWorldName(world, "parentWorlds");
+				if (parentWorld == null) {
+					sender.sendMessage(ChatColor.RED + "Invalid parent world: " + world);
+					return;
+				}
+				if (!parents.contains(parentWorld)) {
+					parents.add(parentWorld);
 				}
 			}
-		} else {
-			parents.add(parentWorlds.trim());
-		}
 
 		manager.setWorldInheritance(worldName, parents);
 

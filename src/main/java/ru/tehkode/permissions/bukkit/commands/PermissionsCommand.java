@@ -18,6 +18,8 @@
  */
 package ru.tehkode.permissions.bukkit.commands;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -66,6 +68,16 @@ public abstract class PermissionsCommand implements CommandListener {
 		}
 
 		player.sendMessage(ChatColor.BLUE + "[PermissionsEx] " + ChatColor.RESET + message);
+	}
+
+	static List<String> splitCommaSeparated(String value) {
+		if (value == null) return Collections.emptyList();
+		List<String> values = new ArrayList<>();
+		for (String part : value.split(",", -1)) {
+			String trimmed = part.trim();
+			if (!trimmed.isEmpty()) values.add(trimmed);
+		}
+		return Collections.unmodifiableList(values);
 	}
 
 	protected String autoCompletePlayerName(String playerName) {

@@ -541,8 +541,8 @@ public class UserCommands extends PermissionsCommand {
 		List<PermissionGroup> groups;
 
 		if (groupName.contains(",")) {
-			String[] groupsNames = groupName.split(",");
-			groups = new ArrayList<>(groupsNames.length);
+			List<String> groupsNames = splitCommaSeparated(groupName);
+			groups = new ArrayList<>(groupsNames.size());
 
 			for (String addName : groupsNames) {
 				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + addName.toLowerCase(Locale.ROOT))) {
