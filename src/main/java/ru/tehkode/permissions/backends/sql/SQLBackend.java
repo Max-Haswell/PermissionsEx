@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
 
 /**
  * @author code
@@ -576,14 +577,26 @@ public class SQLBackend extends PermissionBackend {
 
 		final List<String> safeParentWorlds = Collections.unmodifiableList(new ArrayList<>(parentWorlds));
 		try (SQLConnection conn = getSQL()) {
-			conn.prepAndBind("DELETE FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ?", worldName, SQLData.Type.WORLD.ordinal()).execute();
+			conn.beginTransaction();
+			try {
+				conn.prepAndBind("DELETE FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ?", worldName, SQLData.Type.WORLD.ordinal()).execute();
 
-			PreparedStatement statement = conn.prepAndBind("INSERT INTO `{permissions_inheritance}` (`child`, `parent`, `type`) VALUES (?, ?, ?)", worldName, "toset", SQLData.Type.WORLD.ordinal());
-			for (String parentWorld : safeParentWorlds) {
-				statement.setString(2, parentWorld);
-				statement.addBatch();
+				PreparedStatement statement = conn.prepAndBind("INSERT INTO `{permissions_inheritance}` (`child`, `parent`, `type`) VALUES (?, ?, ?)", worldName, "toset", SQLData.Type.WORLD.ordinal());
+				for (String parentWorld : safeParentWorlds) {
+					statement.setString(2, parentWorld);
+					statement.addBatch();
+				}
+				statement.executeBatch();
+				conn.commit();
+			} catch (SQLException | RuntimeException failure) {
+				try {
+					conn.rollback();
+				} catch (SQLException rollbackFailure) {
+					getLogger().log(Level.WARNING, "Failed to roll back SQL world inheritance update", rollbackFailure);
+					failure.addSuppressed(rollbackFailure);
+				}
+				throw failure;
 			}
-			statement.executeBatch();
 
 			this.worldInheritanceCache.put(worldName, safeParentWorlds);
 

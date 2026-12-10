@@ -143,19 +143,26 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		}
 
 		try (SQLConnection conn = backend.getSQL()) {
-			conn.prepAndBind("entity.permissions.clear", this.getIdentifier(), this.type.ordinal(), worldName).execute();
+			conn.beginTransaction();
+			try {
+				conn.prepAndBind("entity.permissions.clear", this.getIdentifier(), this.type.ordinal(), worldName).execute();
 
-			if (permissions.size() > 0) {
-				Set<String> includedPerms = new HashSet<>();
-				PreparedStatement statement = conn.prepAndBind("entity.permissions.add", this.getIdentifier(), "toset", worldName, this.type.ordinal());
-				for (int i = permissions.size() - 1; i >= 0; i--) { // insert in reverse order
-					if (!includedPerms.contains(permissions.get(i))) {
-						statement.setString(2, permissions.get(i));
-						statement.addBatch();
-						includedPerms.add(permissions.get(i));
+				if (permissions.size() > 0) {
+					Set<String> includedPerms = new HashSet<>();
+					PreparedStatement statement = conn.prepAndBind("entity.permissions.add", this.getIdentifier(), "toset", worldName, this.type.ordinal());
+					for (int i = permissions.size() - 1; i >= 0; i--) { // insert in reverse order
+						if (!includedPerms.contains(permissions.get(i))) {
+							statement.setString(2, permissions.get(i));
+							statement.addBatch();
+							includedPerms.add(permissions.get(i));
+						}
 					}
+					statement.executeBatch();
 				}
-				statement.executeBatch();
+				conn.commit();
+			} catch (SQLException | RuntimeException failure) {
+				rollbackTransaction(conn, failure);
+				throw failure;
 			}
 		} catch (SQLException | IOException e) {
 			throw new RuntimeException(e);
@@ -224,18 +231,25 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		if (context == null) throw new IllegalArgumentException("Context must not be null");
 		if (permissions != null && !permissions.isEmpty() && isVirtual()) save();
 		try (SQLConnection conn = backend.getSQL()) {
-			conn.prepAndBind("entity.contextual_permissions.clear", getIdentifier(), type.ordinal(), context.toStorageKey()).execute();
-			if (permissions != null && !permissions.isEmpty()) {
-				PreparedStatement statement = conn.prep("entity.contextual_permissions.add");
-				Set<String> includedPermissions = new HashSet<>();
-				for (int i = permissions.size() - 1; i >= 0; i--) {
-					String permission = permissions.get(i);
-					if (includedPermissions.add(permission)) {
-						conn.bind(statement, getIdentifier(), type.ordinal(), context.toStorageKey(), permission);
-						statement.addBatch();
+			conn.beginTransaction();
+			try {
+				conn.prepAndBind("entity.contextual_permissions.clear", getIdentifier(), type.ordinal(), context.toStorageKey()).execute();
+				if (permissions != null && !permissions.isEmpty()) {
+					PreparedStatement statement = conn.prep("entity.contextual_permissions.add");
+					Set<String> includedPermissions = new HashSet<>();
+					for (int i = permissions.size() - 1; i >= 0; i--) {
+						String permission = permissions.get(i);
+						if (includedPermissions.add(permission)) {
+							conn.bind(statement, getIdentifier(), type.ordinal(), context.toStorageKey(), permission);
+							statement.addBatch();
+						}
 					}
+					statement.executeBatch();
 				}
-				statement.executeBatch();
+				conn.commit();
+			} catch (SQLException | RuntimeException failure) {
+				rollbackTransaction(conn, failure);
+				throw failure;
 			}
 		} catch (SQLException | IOException e) {
 			throw new RuntimeException(e);
@@ -286,9 +300,16 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		}
 
 		try (SQLConnection conn = backend.getSQL()) {
-			conn.prepAndBind("entity.options.delete", this.getIdentifier(), option, this.type.ordinal(), worldName).execute();
-			if (value != null && !value.isEmpty()) {
-				conn.prepAndBind("entity.options.add", getIdentifier(), this.type.ordinal(), option, worldName, value).execute();
+			conn.beginTransaction();
+			try {
+				conn.prepAndBind("entity.options.delete", this.getIdentifier(), option, this.type.ordinal(), worldName).execute();
+				if (value != null && !value.isEmpty()) {
+					conn.prepAndBind("entity.options.add", getIdentifier(), this.type.ordinal(), option, worldName, value).execute();
+				}
+				conn.commit();
+			} catch (SQLException | RuntimeException failure) {
+				rollbackTransaction(conn, failure);
+				throw failure;
 			}
 		} catch (SQLException | IOException e) {
 			throw new RuntimeException(e);
@@ -425,27 +446,43 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			this.save();
 		}
 		try (SQLConnection conn = backend.getSQL()) {
-			// Clean out existing records
-			if (worldName != null) { // damn NULL
-				conn.prepAndBind("entity.parents.clear", this.getIdentifier(), this.type.ordinal(), worldName).execute();
-			} else {
-				conn.prepAndBind("DELETE FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ? AND `world` IS NULL", this.getIdentifier(), this.type.ordinal()).execute();
-			}
-
-			PreparedStatement statement = conn.prepAndBind("entity.parents.add", this.getIdentifier(), "toset", this.type.ordinal(), worldName);
-			for (int i = parents.size() - 1; i >= 0; --i) {
-				final String group = parents.get(i);
-				if (group == null || group.isEmpty()) {
-					continue;
+			conn.beginTransaction();
+			try {
+				// Clean out existing records
+				if (worldName != null) { // damn NULL
+					conn.prepAndBind("entity.parents.clear", this.getIdentifier(), this.type.ordinal(), worldName).execute();
+				} else {
+					conn.prepAndBind("DELETE FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ? AND `world` IS NULL", this.getIdentifier(), this.type.ordinal()).execute();
 				}
-				statement.setString(2, group);
-				statement.addBatch();
+
+				PreparedStatement statement = conn.prepAndBind("entity.parents.add", this.getIdentifier(), "toset", this.type.ordinal(), worldName);
+				for (int i = parents.size() - 1; i >= 0; --i) {
+					final String group = parents.get(i);
+					if (group == null || group.isEmpty()) {
+						continue;
+					}
+					statement.setString(2, group);
+					statement.addBatch();
+				}
+				statement.executeBatch();
+				conn.commit();
+			} catch (SQLException | RuntimeException failure) {
+				rollbackTransaction(conn, failure);
+				throw failure;
 			}
-			statement.executeBatch();
 		} catch (SQLException | IOException e) {
 			throw new RuntimeException(e);
 		}
 
+	}
+
+	private void rollbackTransaction(SQLConnection conn, Throwable failure) {
+		try {
+			conn.rollback();
+		} catch (SQLException rollbackFailure) {
+			backend.getLogger().log(Level.WARNING, "Failed to roll back SQL data update", rollbackFailure);
+			failure.addSuppressed(rollbackFailure);
+		}
 	}
 
 	@Override
