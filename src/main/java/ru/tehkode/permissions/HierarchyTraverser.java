@@ -110,14 +110,17 @@ public abstract class HierarchyTraverser<Return> {
 					break;
 				}
 
-				final List<String> nextLevel = entity.manager.getWorldInheritance(current);
-				for (int i = nextLevel.size() - 1; i >= 0; --i) {
-					worlds.add(nextLevel.get(i));
-				}
+				addWorldInheritanceParentsFirst(worlds, entity.manager.getWorldInheritance(current));
 			}
 			return ret;
 		}
 		return null;
+	}
+
+	static void addWorldInheritanceParentsFirst(Deque<String> worlds, List<String> parents) {
+		for (int i = parents.size() - 1; i >= 0; --i) {
+			worlds.addFirst(parents.get(i));
+		}
 	}
 
 	/**
