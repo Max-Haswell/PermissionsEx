@@ -338,17 +338,25 @@ public abstract class PermissionsCommand implements CommandListener {
 	}
 
 	protected List<String> getPermissionsTree(PermissionEntity entity, String world, int level) {
-		return collectPermissionsTree(entity.getAllPermissions(),
-				PermissionsEx.getPermissionManager().getBackend().getAllWorldInheritance(), world, level);
+		return collectPermissionsTree(entity.getAllPermissions(), world, level, new WorldInheritanceLookup() {
+			@Override
+			public List<String> getParents(String worldName) {
+				return PermissionsEx.getPermissionManager().getWorldInheritance(worldName);
+			}
+		});
 	}
 
-	static List<String> collectPermissionsTree(Map<String, List<String>> allPermissions,
-			Map<String, List<String>> inheritanceByWorld, String world, int level) {
-		return collectPermissionsTree(allPermissions, inheritanceByWorld, world, level, new HashSet<String>());
+	interface WorldInheritanceLookup {
+		List<String> getParents(String world);
 	}
 
-	private static List<String> collectPermissionsTree(Map<String, List<String>> allPermissions,
-			Map<String, List<String>> inheritanceByWorld, String world, int level, Set<String> visitedWorlds) {
+	static List<String> collectPermissionsTree(Map<String, List<String>> allPermissions, String world, int level,
+			WorldInheritanceLookup inheritanceLookup) {
+		return collectPermissionsTree(allPermissions, world, level, inheritanceLookup, new HashSet<String>());
+	}
+
+	private static List<String> collectPermissionsTree(Map<String, List<String>> allPermissions, String world, int level,
+			WorldInheritanceLookup inheritanceLookup, Set<String> visitedWorlds) {
 		List<String> permissions = new LinkedList<>();
 		if (!visitedWorlds.add(world)) {
 			return permissions;
@@ -359,13 +367,10 @@ public abstract class PermissionsCommand implements CommandListener {
 			appendWorldPermissions(permissions, world, worldsPermissions);
 		}
 
-		List<String> parents = inheritanceByWorld.get(world);
-		if (parents != null) {
-			for (String parentWorld : parents) {
-				if (parentWorld != null && !parentWorld.isEmpty()) {
-					permissions.addAll(collectPermissionsTree(allPermissions, inheritanceByWorld,
-							parentWorld, level + 1, visitedWorlds));
-				}
+		for (String parentWorld : inheritanceLookup.getParents(world)) {
+			if (parentWorld != null && !parentWorld.isEmpty()) {
+				permissions.addAll(collectPermissionsTree(allPermissions, parentWorld, level + 1,
+						inheritanceLookup, visitedWorlds));
 			}
 		}
 

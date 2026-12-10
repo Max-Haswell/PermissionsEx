@@ -26,7 +26,7 @@ public class PermissionsCommandTraversalTest {
 		permissions.put("world_d", Collections.singletonList("d.use"));
 
 		assertEquals(Arrays.asList("a.use @world_a", "b.use @world_b", "d.use @world_d", "c.use @world_c"),
-				PermissionsCommand.collectPermissionsTree(permissions, inheritance, "world_a", 0));
+				PermissionsCommand.collectPermissionsTree(permissions, "world_a", 0, lookup(inheritance)));
 	}
 
 	@Test
@@ -36,6 +36,17 @@ public class PermissionsCommandTraversalTest {
 		permissions.put("world", Collections.singletonList("world.use"));
 
 		assertEquals(Arrays.asList("world.use @world", "common.use @common"),
-				PermissionsCommand.collectPermissionsTree(permissions, Collections.<String, List<String>>emptyMap(), "world", 0));
+				PermissionsCommand.collectPermissionsTree(permissions, "world", 0,
+						lookup(Collections.<String, List<String>>emptyMap())));
+	}
+
+	private static PermissionsCommand.WorldInheritanceLookup lookup(final Map<String, List<String>> inheritance) {
+		return new PermissionsCommand.WorldInheritanceLookup() {
+			@Override
+			public List<String> getParents(String world) {
+				List<String> parents = inheritance.get(world);
+				return parents == null ? Collections.<String>emptyList() : parents;
+			}
+		};
 	}
 }

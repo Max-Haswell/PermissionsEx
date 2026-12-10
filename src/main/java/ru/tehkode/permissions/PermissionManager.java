@@ -64,6 +64,7 @@ public class PermissionManager {
 	private final Logger logger;
 	protected volatile ScheduledExecutorService executor;
 	private volatile ExecutorService asyncExecutor;
+	private volatile boolean stopping;
 	private final List<PermissionCheckListener> permissionCheckListeners = new CopyOnWriteArrayList<>();
 	private final Map<String, ScheduledFuture<?>> clearTimedGroupsTasks = new HashMap<>();
 	protected boolean debugMode = false;
@@ -98,6 +99,7 @@ public class PermissionManager {
 	void scheduleTimedGroupsCheck(long nextExpiration, final String identifier) {
 		final long newDelay = Math.max(0L, nextExpiration - (System.currentTimeMillis() / 1000L));
 		synchronized (clearTimedGroupsTasks) {
+			if (stopping || executor == null || executor.isShutdown()) return;
 			ScheduledFuture<?> future = clearTimedGroupsTasks.get(identifier);
 			if (future != null && !future.isDone() && future.getDelay(TimeUnit.SECONDS) <= newDelay) {
 				return;
@@ -116,7 +118,7 @@ public class PermissionManager {
 						}
 						clearTimedGroupsTasks.remove(identifier);
 					}
-					if (!Thread.currentThread().isInterrupted()) {
+					if (!stopping && !Thread.currentThread().isInterrupted()) {
 						getUser(identifier).updateTimedGroups();
 					}
 				}
@@ -795,6 +797,8 @@ public class PermissionManager {
 	}
 
 	public void end() {
+		stopping = true;
+		stopTimedGroupsTimer();
 		ExecutorService apiExecutor = asyncExecutor;
 		asyncExecutor = null; // Reject new async requests before closing the backend.
 		if (apiExecutor != null) {
@@ -814,12 +818,35 @@ public class PermissionManager {
 				this.backend.close();
 				this.backend = null;
 			}
-			reset();
+			reset(false);
 		} catch (PermissionBackendException ignore) {
 			// Ignore because we're shutting down.
 		}
-		executor.shutdown();
+		ScheduledExecutorService timer = executor;
+		if (timer != null) timer.shutdownNow();
 		executor = null;
+	}
+
+	private void stopTimedGroupsTimer() {
+		ScheduledExecutorService timer;
+		synchronized (clearTimedGroupsTasks) {
+			for (ScheduledFuture<?> future : clearTimedGroupsTasks.values()) {
+				future.cancel(true);
+			}
+			clearTimedGroupsTasks.clear();
+			timer = executor;
+			executor = null;
+			if (timer != null) timer.shutdownNow();
+		}
+		if (timer != null) {
+			try {
+				if (!timer.awaitTermination(30, TimeUnit.SECONDS)) {
+					logger.warning("Timed-group expiry tasks did not stop within 30 seconds during shutdown.");
+				}
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
 	}
 
 	public void initTimer() {
@@ -830,7 +857,9 @@ public class PermissionManager {
 			clearTimedGroupsTasks.clear();
 			if (executor != null) {
 				executor.shutdownNow();
+				executor = null;
 			}
+			if (stopping) return;
 
 			ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1);
 			timer.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
