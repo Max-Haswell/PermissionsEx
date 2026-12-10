@@ -189,7 +189,7 @@ public class MultiBackend extends PermissionBackend {
 	public List<String> getWorldInheritance(String world) {
 		for (PermissionBackend backend : backends) {
 			List<String> potentialRet = backend.getWorldInheritance(world);
-			if (potentialRet != null && potentialRet.size() > 0) {
+			if (potentialRet != null && !potentialRet.isEmpty()) {
 				return potentialRet;
 			}
 		}
@@ -209,14 +209,47 @@ public class MultiBackend extends PermissionBackend {
 	static Map<String, List<String>> mergeWorldInheritance(List<Map<String, List<String>>> inheritanceByBackend) {
 		Map<String, List<String>> ret = new HashMap<>();
 		for (int i = inheritanceByBackend.size() - 1; i >= 0; --i) {
-			ret.putAll(inheritanceByBackend.get(i));
+			for (Map.Entry<String, List<String>> entry : inheritanceByBackend.get(i).entrySet()) {
+				List<String> parents = entry.getValue();
+				if (parents != null && !parents.isEmpty()) {
+					ret.put(entry.getKey(), parents);
+				}
+			}
 		}
 		return Collections.unmodifiableMap(ret);
 	}
 
+	static int firstWorldInheritanceProvider(List<List<String>> inheritanceByBackend) {
+		for (int i = 0; i < inheritanceByBackend.size(); i++) {
+			List<String> inheritance = inheritanceByBackend.get(i);
+			if (inheritance != null && !inheritance.isEmpty()) return i;
+		}
+		return -1;
+	}
+
 	@Override
 	public void setWorldInheritance(String world, List<String> inheritance) {
-		getFallbackBackend("world").setWorldInheritance(world, inheritance);
+		if (inheritance == null || inheritance.isEmpty()) {
+			clearWorldInheritance(world);
+			return;
+		}
+		List<List<String>> currentInheritance = new ArrayList<>(backends.size());
+		for (PermissionBackend backend : backends) {
+			currentInheritance.add(backend.getWorldInheritance(world));
+		}
+		int provider = firstWorldInheritanceProvider(currentInheritance);
+		if (provider >= 0) {
+			backends.get(provider).setWorldInheritance(world, inheritance);
+		} else {
+			getFallbackBackend("world").setWorldInheritance(world, inheritance);
+		}
+	}
+
+	@Override
+	public void clearWorldInheritance(String world) {
+		for (PermissionBackend backend : backends) {
+			backend.clearWorldInheritance(world);
+		}
 	}
 
 	@Override

@@ -102,7 +102,11 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 				conn.prepAndBind("entity.rename.entity", identifier, this.identifier, this.type.ordinal()).execute();
 				conn.prepAndBind("entity.rename.permissions", identifier, this.identifier, this.type.ordinal()).execute();
 				conn.prepAndBind("entity.rename.inheritance", identifier, this.identifier, this.type.ordinal()).execute();
-				conn.prepAndBind("entity.rename.contextual_permissions", identifier, this.identifier, this.type.ordinal()).execute();
+				if (this.type == Type.GROUP) {
+					conn.prepAndBind("entity.rename.inheritance.parent", identifier, this.identifier,
+							Type.GROUP.ordinal(), Type.USER.ordinal()).execute();
+				}
+				conn.prepAndBind("entity.rename.contextual_permissions", identifier, this.type.ordinal()).execute();
 				conn.commit();
 			} catch (SQLException failure) {
 				try {

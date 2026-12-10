@@ -6,6 +6,7 @@ import ru.tehkode.permissions.PermissionsGroupData;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -48,6 +49,25 @@ public class MemoryBackendTest {
 			assertEquals("NEW-NAME", original.getIdentifier());
 		} finally {
 			backend.close();
+		}
+	}
+
+	@Test
+	public void backendImportReplacesDestinationWorldInheritance() throws Exception {
+		MemoryBackend source = new MemoryBackend(null, null);
+		MemoryBackend destination = new MemoryBackend(null, null);
+		try {
+			source.setWorldInheritance("world", Arrays.asList("source-parent"));
+			destination.setWorldInheritance("world", Arrays.asList("stale-parent"));
+			destination.setWorldInheritance("destination-only", Arrays.asList("stale-parent"));
+
+			destination.loadFrom(source);
+
+			assertEquals(Arrays.asList("source-parent"), destination.getWorldInheritance("world"));
+			assertEquals(Collections.<String>emptyList(), destination.getWorldInheritance("destination-only"));
+		} finally {
+			source.close();
+			destination.close();
 		}
 	}
 

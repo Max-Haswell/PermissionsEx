@@ -191,6 +191,11 @@ public abstract class PermissionBackend {
 
 	public abstract void setWorldInheritance(String world, List<String> inheritance);
 
+	/** Clear all inheritance parents for the named world. */
+	public void clearWorldInheritance(String world) {
+		setWorldInheritance(world, Collections.<String>emptyList());
+	}
+
 	public void close() throws PermissionBackendException {
 		asyncExecutor.shutdown();
 		try {
@@ -216,8 +221,13 @@ public abstract class PermissionBackend {
 	 * @param backend The backend to load data from
 	 */
 	public void loadFrom(PermissionBackend backend) {
+		if (backend == this) return;
 		setPersistent(false);
 		try {
+			for (String world : new LinkedList<>(getAllWorldInheritance().keySet())) {
+				clearWorldInheritance(world);
+			}
+
 			for (String group : backend.getGroupNames()) {
 				BackendDataTransfer.transferGroup(backend.getGroupData(group), getGroupData(group));
 			}
