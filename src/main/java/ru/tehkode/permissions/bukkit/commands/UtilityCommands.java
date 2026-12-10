@@ -215,7 +215,7 @@ public class UtilityCommands extends PermissionsCommand {
 				List<String> names = splitIdentifiers.next();
 				try {
 					backend.setPersistent(false);
-					Collection<Profile> profiles = repo.findProfilesByNames(names.toArray(new String[names.size()]));
+					Profile[] profiles = repo.findProfilesByNames(names.toArray(new String[names.size()]));
 					Set<String> foundNames = new HashSet<>();
 					for (Profile profile : profiles) {
 						foundNames.add(profile.getName().toLowerCase(Locale.ROOT));
