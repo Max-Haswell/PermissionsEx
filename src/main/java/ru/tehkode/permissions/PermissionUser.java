@@ -146,7 +146,7 @@ public class PermissionUser extends PermissionEntity {
 
 		List<String> groups = new ArrayList<>(getOwnParentIdentifiers(worldName));
 
-		if (groups.contains(groupName)) {
+		if (containsGroupIdentifier(groups, groupName)) {
 			return;
 		}
 
@@ -200,12 +200,66 @@ public class PermissionUser extends PermissionEntity {
 		}
 
 		List<String> groups = new ArrayList<>(getOwnParentIdentifiers(worldName));
-		if (!groups.contains(groupName)) {
-			return;
+		boolean membershipRemoved = removeGroupIdentifier(groups, groupName);
+		for (String option : getTimedGroupOptions(getData().getOptions(worldName), groupName)) {
+			setOption(option, null, worldName);
 		}
+		if (membershipRemoved) {
+			this.setParentsIdentifier(groups, worldName);
+		}
+	}
 
-		groups.remove(groupName);
-		this.setParentsIdentifier(groups, worldName);
+	@Override
+	public void setParentsIdentifier(List<String> parentNames, String worldName) {
+		for (String removedGroup : getRemovedGroupIdentifiers(getOwnParentIdentifiers(worldName), parentNames)) {
+			for (String option : getTimedGroupOptions(getData().getOptions(worldName), removedGroup)) {
+				setOption(option, null, worldName);
+			}
+		}
+		super.setParentsIdentifier(parentNames, worldName);
+	}
+
+	static List<String> getRemovedGroupIdentifiers(List<String> oldGroups, List<String> newGroups) {
+		List<String> removed = new ArrayList<>();
+		for (String oldGroup : oldGroups) {
+			if (oldGroup != null && !oldGroup.trim().isEmpty()
+						&& !containsGroupIdentifier(newGroups, oldGroup)
+						&& !containsGroupIdentifier(removed, oldGroup)) {
+				removed.add(oldGroup);
+			}
+		}
+		return removed;
+	}
+
+	static List<String> getTimedGroupOptions(Map<String, String> options, String groupName) {
+		List<String> matchingOptions = new ArrayList<>();
+		if (groupName == null || groupName.isEmpty()) return matchingOptions;
+		for (String option : options.keySet()) {
+			String timedGroup = getTimedGroupName(option);
+			if (timedGroup != null && groupName.equalsIgnoreCase(timedGroup)) {
+				matchingOptions.add(option);
+			}
+		}
+		return matchingOptions;
+	}
+
+	static boolean containsGroupIdentifier(List<String> groupIdentifiers, String groupName) {
+		for (String identifier : groupIdentifiers) {
+			if (identifier != null && identifier.equalsIgnoreCase(groupName)) return true;
+		}
+		return false;
+	}
+
+	static boolean removeGroupIdentifier(List<String> groupIdentifiers, String groupName) {
+		boolean removed = false;
+		for (Iterator<String> iterator = groupIdentifiers.iterator(); iterator.hasNext(); ) {
+			String identifier = iterator.next();
+			if (groupName.equalsIgnoreCase(identifier)) {
+				iterator.remove();
+				removed = true;
+			}
+		}
+		return removed;
 	}
 
 	public void removeGroup(String groupName) {
