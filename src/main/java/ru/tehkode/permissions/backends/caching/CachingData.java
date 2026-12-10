@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,6 +21,13 @@ import java.util.concurrent.FutureTask;
  * Data backend implementing a simple cache
  */
 public abstract class CachingData implements ContextualPermissionsData {
+	private static final ThreadLocal<IdentityHashMap<Object, Boolean>> EXECUTOR_LOCKS =
+			new ThreadLocal<IdentityHashMap<Object, Boolean>>() {
+				@Override
+				protected IdentityHashMap<Object, Boolean> initialValue() {
+					return new IdentityHashMap<>();
+				}
+			};
 	private final Executor executor;
 	protected final Object lock;
 	private Map<String, List<String>> permissions;
@@ -34,26 +42,47 @@ public abstract class CachingData implements ContextualPermissionsData {
 	}
 
 	protected void execute(final Runnable run) {
+		executeWithLock(run);
+	}
+
+	private void executeWithLock(final Runnable run) {
 		executor.execute(new Runnable() {
 			@Override
 			public void run() {
-				synchronized (lock) {
-					run.run();
+				IdentityHashMap<Object, Boolean> activeLocks = EXECUTOR_LOCKS.get();
+				boolean alreadyActive = activeLocks.containsKey(lock);
+				activeLocks.put(lock, Boolean.TRUE);
+				try {
+					synchronized (lock) {
+						run.run();
+					}
+				} finally {
+					if (!alreadyActive) activeLocks.remove(lock);
+					if (activeLocks.isEmpty()) EXECUTOR_LOCKS.remove();
 				}
 			}
 		});
 	}
 
+	private boolean isExecutingWithLock() {
+		IdentityHashMap<Object, Boolean> activeLocks = EXECUTOR_LOCKS.get();
+		boolean active = activeLocks.containsKey(lock);
+		if (activeLocks.isEmpty()) EXECUTOR_LOCKS.remove();
+		return active;
+	}
+
 	protected <T> T executeAndWait(final Callable<T> operation) {
 		final FutureTask<T> task = new FutureTask<>(operation);
-		executor.execute(new Runnable() {
-			@Override
-			public void run() {
-				synchronized (lock) {
+		if (isExecutingWithLock()) {
+			task.run();
+		} else {
+			executeWithLock(new Runnable() {
+				@Override
+				public void run() {
 					task.run();
 				}
-			}
-		});
+			});
+		}
 		try {
 			return task.get();
 		} catch (InterruptedException e) {
