@@ -34,6 +34,7 @@ import ru.tehkode.utils.FieldReplacer;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -224,6 +225,10 @@ public class PermissiblePEX extends PermissibleBase {
 	}
 
 	protected PermissionCheckResult permissionValue(String permission) {
+		return permissionValue(permission, new HashSet<String>());
+	}
+
+	private PermissionCheckResult permissionValue(String permission, Set<String> resolving) {
 		try {
 			Validate.notNull(permission, "Permissions being checked must not be null!");
 			permission = permission.toLowerCase(Locale.ROOT);
@@ -235,32 +240,41 @@ public class PermissiblePEX extends PermissibleBase {
 				return res;
 			}
 
-			res = PermissionCheckResult.UNDEFINED;
+			// Permission child relationships can be cyclic. Stop revisiting an
+			// unresolved node instead of recursing until the thread stack overflows.
+			if (!resolving.add(permission)) {
+				return PermissionCheckResult.UNDEFINED;
+			}
+			try {
+				res = PermissionCheckResult.UNDEFINED;
 
-			synchronized (permissionsLock) {
-				for (PermissionAttachmentInfo pai : permissions.values()) {
-					if ((res = checkSingle(pai.getPermission(), permission, pai.getValue())) != PermissionCheckResult.UNDEFINED) {
-						break;
-					}
-				}
-			}
-			if (res == PermissionCheckResult.UNDEFINED) {
-				for (Map.Entry<String, Boolean> ent : plugin.getRegexPerms().getPermissionList().getParents(permission)) {
-					if ((res = permissionValue(ent.getKey())) != PermissionCheckResult.UNDEFINED) {
-						res = PermissionCheckResult.fromBoolean(!(res.toBoolean() ^ ent.getValue()));
-						if (isDebug()) {
-							plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', match from parent '" + ent.getKey() + "' (CACHE MISS)");
+				synchronized (permissionsLock) {
+					for (PermissionAttachmentInfo pai : permissions.values()) {
+						if ((res = checkSingle(pai.getPermission(), permission, pai.getValue())) != PermissionCheckResult.UNDEFINED) {
+							break;
 						}
-						break;
 					}
 				}
+				if (res == PermissionCheckResult.UNDEFINED) {
+					for (Map.Entry<String, Boolean> ent : plugin.getRegexPerms().getPermissionList().getParents(permission)) {
+						if ((res = permissionValue(ent.getKey(), resolving)) != PermissionCheckResult.UNDEFINED) {
+							res = PermissionCheckResult.fromBoolean(!(res.toBoolean() ^ ent.getValue()));
+							if (isDebug()) {
+								plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', match from parent '" + ent.getKey() + "' (CACHE MISS)");
+							}
+							break;
+						}
+					}
+				}
+				cache.put(permission, res);
+				if (res == PermissionCheckResult.UNDEFINED && isDebug()) {
+					plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', no match found (CACHE MISS)");
+				}
+				LAST_CALL_ERRORED.set(false);
+				return res;
+			} finally {
+				resolving.remove(permission);
 			}
-			cache.put(permission, res);
-			if (res == PermissionCheckResult.UNDEFINED && isDebug()) {
-				plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', no match found (CACHE MISS)");
-			}
-			LAST_CALL_ERRORED.set(false);
-			return res;
 		} catch (Throwable t) {
 			if (LAST_CALL_ERRORED.compareAndSet(false, true)) {
 				ErrorReport.handleError("Permissible permissionValue for " + player.getName(), t);
