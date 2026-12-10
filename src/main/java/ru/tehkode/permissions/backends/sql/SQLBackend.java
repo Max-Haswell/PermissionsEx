@@ -59,7 +59,7 @@ import java.util.logging.Level;
  * @author code
  */
 public class SQLBackend extends PermissionBackend {
-	protected Map<String, List<String>> worldInheritanceCache = new java.util.concurrent.ConcurrentHashMap<>();
+	protected ConcurrentMap<String, List<String>> worldInheritanceCache = new java.util.concurrent.ConcurrentHashMap<>();
 	private final AtomicReference<Set<String>> userNamesCache = new AtomicReference<>(), groupNamesCache = new AtomicReference<>();
 	private Map<String, Object> tableNames;
 	private SQLQueryCache queryCache;
