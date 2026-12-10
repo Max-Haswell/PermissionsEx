@@ -139,6 +139,10 @@ public class PermissionList extends HashMap<String, Permission> {
 		return list;
 	}
 
+	private void detachPermission(Permission permission) {
+		getFieldReplacer(permission).set(permission, new LinkedHashMap<>(permission.getChildren()));
+	}
+
 	private void registerPermission(Permission permission) {
 		for (Map.Entry<String, Boolean> child : permission.getChildren().entrySet()) {
 			addParentMapping(child.getKey(), permission.getName(), child.getValue());
@@ -152,7 +156,7 @@ public class PermissionList extends HashMap<String, Permission> {
 		Permission previous = super.get(key);
 		if (previous != null) {
 			removeAllChildren(previous.getName());
-			getFieldReplacer(previous).set(previous, new LinkedHashMap<>(previous.getChildren()));
+			detachPermission(previous);
 		}
 		registerPermission(permission);
 		return super.put(key, permission);
@@ -163,13 +167,16 @@ public class PermissionList extends HashMap<String, Permission> {
 		Permission removed = super.remove(key);
 		if (removed != null) {
 			removeAllChildren(removed.getName());
-			getFieldReplacer(removed).set(removed, new LinkedHashMap<>(removed.getChildren()));
+			detachPermission(removed);
 		}
 		return removed;
 	}
 
 	@Override
 	public void clear() {
+		for (Permission permission : values()) {
+			detachPermission(permission);
+		}
 		synchronized (childParentMapping) {
 			childParentMapping.clear();
 		}
