@@ -276,6 +276,10 @@ public abstract class PermissionsCommand implements CommandListener {
 	}
 
 	protected String printHierarchy(PermissionGroup parent, String worldName, int level) {
+		return printHierarchy(parent, worldName, level, new HashSet<String>());
+	}
+
+	private String printHierarchy(PermissionGroup parent, String worldName, int level, Set<String> visited) {
 		StringBuilder buffer = new StringBuilder();
 
 		List<PermissionGroup> groups;
@@ -289,15 +293,19 @@ public abstract class PermissionsCommand implements CommandListener {
 			if (parent == null && !group.getParents(worldName).isEmpty()) {
 				continue;
 			}
+			if (!visited.add(group.getIdentifier().toLowerCase(Locale.ROOT))) {
+				continue;
+			}
 
 			buffer.append(StringUtils.repeat("  ", level)).append(" - ").append(group.getIdentifier()).append("\n");
 
 			// Groups
-			buffer.append(printHierarchy(group, worldName, level + 1));
+			buffer.append(printHierarchy(group, worldName, level + 1, visited));
 
 			for (PermissionUser user : group.getUsers(worldName)) {
 				buffer.append(StringUtils.repeat("  ", level + 1)).append(" + ").append(describeUser(user)).append("\n");
 			}
+			visited.remove(group.getIdentifier().toLowerCase(Locale.ROOT));
 		}
 
 		return buffer.toString();
@@ -330,25 +338,48 @@ public abstract class PermissionsCommand implements CommandListener {
 	}
 
 	protected List<String> getPermissionsTree(PermissionEntity entity, String world, int level) {
+		return collectPermissionsTree(entity.getAllPermissions(),
+				PermissionsEx.getPermissionManager().getBackend().getAllWorldInheritance(), world, level);
+	}
+
+	static List<String> collectPermissionsTree(Map<String, List<String>> allPermissions,
+			Map<String, List<String>> inheritanceByWorld, String world, int level) {
+		return collectPermissionsTree(allPermissions, inheritanceByWorld, world, level, new HashSet<String>());
+	}
+
+	private static List<String> collectPermissionsTree(Map<String, List<String>> allPermissions,
+			Map<String, List<String>> inheritanceByWorld, String world, int level, Set<String> visitedWorlds) {
 		List<String> permissions = new LinkedList<>();
-		Map<String, List<String>> allPermissions = entity.getAllPermissions();
+		if (!visitedWorlds.add(world)) {
+			return permissions;
+		}
 
 		List<String> worldsPermissions = allPermissions.get(world);
 		if (worldsPermissions != null) {
-			permissions.addAll(sprintPermissions(world, worldsPermissions));
+			appendWorldPermissions(permissions, world, worldsPermissions);
 		}
 
-		for (String parentWorld : PermissionsEx.getPermissionManager().getWorldInheritance(world)) {
-			if (parentWorld != null && !parentWorld.isEmpty()) {
-				permissions.addAll(getPermissionsTree(entity, parentWorld, level + 1));
+		List<String> parents = inheritanceByWorld.get(world);
+		if (parents != null) {
+			for (String parentWorld : parents) {
+				if (parentWorld != null && !parentWorld.isEmpty()) {
+					permissions.addAll(collectPermissionsTree(allPermissions, inheritanceByWorld,
+							parentWorld, level + 1, visitedWorlds));
+				}
 			}
 		}
 
 		if (level == 0 && world != null && allPermissions.get(null) != null) { // default world permissions
-			permissions.addAll(sprintPermissions("common", allPermissions.get(null)));
+			appendWorldPermissions(permissions, "common", allPermissions.get(null));
 		}
 
 		return permissions;
+	}
+
+	private static void appendWorldPermissions(List<String> result, String world, List<String> permissions) {
+		for (String permission : permissions) {
+			result.add(permission + (world != null ? " @" + world : ""));
+		}
 	}
 
 	protected List<String> sprintPermissions(String world, List<String> permissions) {

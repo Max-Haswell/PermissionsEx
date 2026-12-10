@@ -599,11 +599,12 @@ public class PermissionUser extends PermissionEntity {
 					try {
 						groupLifetime = Long.parseLong(entry.getValue());
 					} catch (NumberFormatException ex) {
-						manager.getLogger().warning("Ignoring invalid timed-group expiry '" + entry.getValue()
-								+ "' for user " + getIdentifier() + " (option " + entry.getKey() + ")");
+						manager.getLogger().warning("Removing timed group with invalid expiry '" + entry.getValue()
+								+ "' from user " + getIdentifier() + " (option " + entry.getKey() + ")");
+						removeGroups.add(new AbstractMap.SimpleImmutableEntry<>(group, world.getKey()));
 						continue;
 					}
-					if (groupLifetime <= now) { // expired or invalid timestamps must not be rescheduled indefinitely
+					if (groupLifetime <= now) { // expired groups must not be rescheduled indefinitely
 						removeGroups.add(new AbstractMap.SimpleImmutableEntry<>(group, world.getKey()));
 				} else {
 					nextExpiration = Math.min(nextExpiration, groupLifetime);

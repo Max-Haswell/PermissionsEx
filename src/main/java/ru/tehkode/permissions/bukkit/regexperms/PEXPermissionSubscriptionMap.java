@@ -24,7 +24,7 @@ public class PEXPermissionSubscriptionMap extends HashMap<String, Map<Permissibl
 	private final PluginManager manager;
 
 
-	private PEXPermissionSubscriptionMap(PermissionsEx plugin, PluginManager manager, Map<String, Map<Permissible, Boolean>> backing) {
+	PEXPermissionSubscriptionMap(PermissionsEx plugin, PluginManager manager, Map<String, Map<Permissible, Boolean>> backing) {
 		super(backing);
 		this.plugin = plugin;
 		this.manager = manager;
@@ -65,14 +65,21 @@ public class PEXPermissionSubscriptionMap extends HashMap<String, Map<Permissibl
 	 */
 	public void uninject() {
 		if (INSTANCE.compareAndSet(this, null)) {
-			Map<String, Map<Permissible, Boolean>> unwrappedMap = new HashMap<>(this.size());
-			for (Map.Entry<String, Map<Permissible, Boolean>> entry : this.entrySet()) {
-				if (entry.getValue() instanceof PEXSubscriptionValueMap) {
-					unwrappedMap.put(entry.getKey(), ((PEXSubscriptionValueMap) entry.getValue()).backing);
-				}
-			}
-			INJECTOR.set(manager, unwrappedMap);
+			INJECTOR.set(manager, copyUnwrappedMap(this));
 		}
+	}
+
+	static Map<String, Map<Permissible, Boolean>> copyUnwrappedMap(
+			Map<String, Map<Permissible, Boolean>> subscriptions) {
+		Map<String, Map<Permissible, Boolean>> unwrapped = new HashMap<>(subscriptions.size());
+		for (Map.Entry<String, Map<Permissible, Boolean>> entry : subscriptions.entrySet()) {
+			Map<Permissible, Boolean> value = entry.getValue();
+			if (value instanceof PEXSubscriptionValueMap) {
+				value = ((PEXSubscriptionValueMap) value).backing;
+			}
+			unwrapped.put(entry.getKey(), value);
+		}
+		return unwrapped;
 	}
 
 	@Override

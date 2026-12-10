@@ -275,10 +275,17 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 
 	@Override
 	public final void remove() {
-		for (String world : this.getWorlds()) {
-			this.clearChildren(world);
+		Set<String> worlds = new HashSet<>(this.getWorlds());
+		for (PermissionGroup group : manager.getGroupList()) {
+			worlds.addAll(group.getWorlds());
+		}
+		for (PermissionUser user : manager.getUsers()) {
+			worlds.addAll(user.getWorlds());
 		}
 
+		for (String world : worlds) {
+			this.clearChildren(world);
+		}
 		this.clearChildren(null);
 		super.remove();
 	}
