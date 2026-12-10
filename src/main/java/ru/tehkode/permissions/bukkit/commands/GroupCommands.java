@@ -577,13 +577,13 @@ public class GroupCommands extends PermissionsCommand {
 	public void groupUsersList(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
 		String groupName = this.autoCompleteGroupName(args.get("group"));
 
-		Set<PermissionUser> users = plugin.getPermissionsManager().getUsers(groupName);
-
-		if (users == null || users.isEmpty()) {
+		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
 
+		Set<PermissionUser> users = group.getUsers();
 		if (users.isEmpty()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" has no users.");
 			return;
