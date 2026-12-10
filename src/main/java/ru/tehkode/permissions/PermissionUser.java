@@ -144,6 +144,7 @@ public class PermissionUser extends PermissionEntity {
 			return;
 		}
 
+		clearTimedGroupExpiration(groupName, worldName);
 		List<String> groups = new ArrayList<>(getOwnParentIdentifiers(worldName));
 
 		if (containsGroupIdentifier(groups, groupName)) {
@@ -201,9 +202,7 @@ public class PermissionUser extends PermissionEntity {
 
 		List<String> groups = new ArrayList<>(getOwnParentIdentifiers(worldName));
 		boolean membershipRemoved = removeGroupIdentifier(groups, groupName);
-		for (String option : getTimedGroupOptions(getData().getOptions(worldName), groupName)) {
-			setOption(option, null, worldName);
-		}
+		clearTimedGroupExpiration(groupName, worldName);
 		if (membershipRemoved) {
 			this.setParentsIdentifier(groups, worldName);
 		}
@@ -212,9 +211,7 @@ public class PermissionUser extends PermissionEntity {
 	@Override
 	public void setParentsIdentifier(List<String> parentNames, String worldName) {
 		for (String removedGroup : getRemovedGroupIdentifiers(getOwnParentIdentifiers(worldName), parentNames)) {
-			for (String option : getTimedGroupOptions(getData().getOptions(worldName), removedGroup)) {
-				setOption(option, null, worldName);
-			}
+			clearTimedGroupExpiration(removedGroup, worldName);
 		}
 		super.setParentsIdentifier(parentNames, worldName);
 	}
@@ -229,6 +226,12 @@ public class PermissionUser extends PermissionEntity {
 			}
 		}
 		return removed;
+	}
+
+	private void clearTimedGroupExpiration(String groupName, String worldName) {
+		for (String option : getTimedGroupOptions(getData().getOptions(worldName), groupName)) {
+			setOption(option, null, worldName);
+		}
 	}
 
 	static List<String> getTimedGroupOptions(Map<String, String> options, String groupName) {
