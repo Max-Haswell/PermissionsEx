@@ -163,6 +163,13 @@ public class PermissionList extends HashMap<String, Permission> {
 	}
 
 	@Override
+	public void putAll(Map<? extends String, ? extends Permission> permissions) {
+		for (Map.Entry<? extends String, ? extends Permission> entry : permissions.entrySet()) {
+			put(entry.getKey(), entry.getValue());
+		}
+	}
+
+	@Override
 	public Permission remove(Object key) {
 		Permission removed = super.remove(key);
 		if (removed != null) {
