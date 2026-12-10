@@ -326,7 +326,9 @@ public abstract class PermissionEntity {
 			@Override
 			protected Void fetchLocal(PermissionEntity entity, String world) {
 				for (String perm : entity.getOwnPermissions(world)) {
-					if (perm.startsWith(NON_INHERITABLE_PREFIX) && !PermissionEntity.this.getParents(world).contains(entity)) {
+					if (perm.startsWith(NON_INHERITABLE_PREFIX)
+							&& !isNonInheritablePermissionVisible(entity == PermissionEntity.this,
+									PermissionEntity.this.getParents(world).contains(entity))) {
 						continue;
 					}
 
@@ -335,7 +337,9 @@ public abstract class PermissionEntity {
 				}
 
 				for (String perm : entity.getTimedPermissions(world)) {
-					if (perm.startsWith(NON_INHERITABLE_PREFIX) && !PermissionEntity.this.getParents(world).contains(entity)) {
+					if (perm.startsWith(NON_INHERITABLE_PREFIX)
+							&& !isNonInheritablePermissionVisible(entity == PermissionEntity.this,
+									PermissionEntity.this.getParents(world).contains(entity))) {
 						continue;
 					}
 
@@ -859,6 +863,10 @@ public abstract class PermissionEntity {
 		return null;
 	}
 
+	static boolean isNonInheritablePermissionVisible(boolean belongsToSubject, boolean isDirectParent) {
+		return belongsToSubject || isDirectParent;
+	}
+
 	private static final class PermissionMatch {
 		private final String expression;
 		private final PermissionSubjectRef source;
@@ -894,7 +902,8 @@ public abstract class PermissionEntity {
 				for (Map.Entry<PermissionContext, List<String>> entry : matching) {
 					for (String expression : entry.getValue()) {
 						if (expression.startsWith(NON_INHERITABLE_PREFIX)
-								&& !PermissionEntity.this.getParents(localWorld).contains(entity)) continue;
+								&& !isNonInheritablePermissionVisible(entity == PermissionEntity.this,
+										PermissionEntity.this.getParents(localWorld).contains(entity))) continue;
 						List<String> expanded = new ArrayList<>();
 						expanded.add(expression);
 						entity.getInheritedChildPermissions(expression, expanded);
@@ -922,7 +931,8 @@ public abstract class PermissionEntity {
 				expressions.addAll(entity.getTimedPermissions(localWorld));
 				for (String expression : expressions) {
 					if (expression.startsWith(NON_INHERITABLE_PREFIX)
-							&& !PermissionEntity.this.getParents(localWorld).contains(entity)) {
+							&& !isNonInheritablePermissionVisible(entity == PermissionEntity.this,
+									PermissionEntity.this.getParents(localWorld).contains(entity))) {
 						continue;
 					}
 					List<String> expanded = new ArrayList<>();
