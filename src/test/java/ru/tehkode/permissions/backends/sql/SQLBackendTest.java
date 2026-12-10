@@ -1,0 +1,24 @@
+package ru.tehkode.permissions.backends.sql;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+
+public class SQLBackendTest {
+	@Test
+	public void staleDatabaseReadCannotOverwriteAConcurrentInheritanceUpdate() {
+		ConcurrentMap<String, List<String>> cache = new ConcurrentHashMap<>();
+		List<String> updatedParents = Arrays.asList("new-parent");
+		List<String> staleDatabaseRead = Arrays.asList("old-parent");
+		cache.put("world", updatedParents);
+
+		assertSame(updatedParents, SQLBackend.cacheWorldInheritance(cache, "world", staleDatabaseRead));
+		assertEquals(Arrays.asList("new-parent"), cache.get("world"));
+	}
+}

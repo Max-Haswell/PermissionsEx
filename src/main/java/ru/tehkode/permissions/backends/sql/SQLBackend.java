@@ -51,6 +51,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 
@@ -533,22 +534,27 @@ public class SQLBackend extends PermissionBackend {
 			return Collections.emptyList();
 		}
 
-		if (!worldInheritanceCache.containsKey(world)) {
-			try (SQLConnection conn = getSQL()) {
-				ResultSet result = conn.prepAndBind("SELECT `parent` FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ?;", world, SQLData.Type.WORLD.ordinal()).executeQuery();
-				LinkedList<String> worldParents = new LinkedList<>();
+		List<String> cached = worldInheritanceCache.get(world);
+		if (cached != null) return cached;
 
-				while (result.next()) {
-					worldParents.add(result.getString("parent"));
-				}
+		try (SQLConnection conn = getSQL()) {
+			ResultSet result = conn.prepAndBind("SELECT `parent` FROM `{permissions_inheritance}` WHERE `child` = ? AND `type` = ?;", world, SQLData.Type.WORLD.ordinal()).executeQuery();
+		LinkedList<String> worldParents = new LinkedList<>();
 
-				this.worldInheritanceCache.put(world, Collections.unmodifiableList(worldParents));
-			} catch (SQLException | IOException e) {
-				throw new RuntimeException(e);
+			while (result.next()) {
+				worldParents.add(result.getString("parent"));
 			}
-		}
 
-		return worldInheritanceCache.get(world);
+			return cacheWorldInheritance(worldInheritanceCache, world, Collections.unmodifiableList(worldParents));
+		} catch (SQLException | IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	static List<String> cacheWorldInheritance(ConcurrentMap<String, List<String>> cache,
+			String world, List<String> loaded) {
+		List<String> current = cache.putIfAbsent(world, loaded);
+		return current == null ? loaded : current;
 	}
 
 	@Override
