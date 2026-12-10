@@ -64,6 +64,10 @@ public class SQLConnection implements Closeable {
 	 * @param query the query to get
 	 * @return The expanded query
 	 */
+	static void appendReplacement(Matcher matcher, StringBuffer buffer, String tableName) {
+		matcher.appendReplacement(buffer, Matcher.quoteReplacement(tableName));
+	}
+
 	public String expandQuery(String query) {
 		String newQuery = backend.getQueryCache().getQuery(query);
 		if (newQuery != null) {
@@ -72,7 +76,7 @@ public class SQLConnection implements Closeable {
 		StringBuffer ret = new StringBuffer();
 		Matcher m = TABLE_PATTERN.matcher(query);
 		while (m.find()) {
-			m.appendReplacement(ret, this.backend.getTableName(m.group(1)));
+			appendReplacement(m, ret, this.backend.getTableName(m.group(1)));
 		}
 		m.appendTail(ret);
 		return ret.toString();

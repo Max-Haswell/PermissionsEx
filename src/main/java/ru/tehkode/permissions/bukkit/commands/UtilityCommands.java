@@ -41,6 +41,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -182,60 +183,83 @@ public class UtilityCommands extends PermissionsCommand {
 		}
 
 		sender.sendMessage("Beginning conversion to UUID in " + (int) Math.ceil(userIdentifiers.size() / 50000.0) + " batches of max 50k (1 batch is executed every 10 minutes)");
-		backend.setPersistent(false);
-			final Iterator<String> remainingIdentifiers = userIdentifiers.iterator();
-			final Iterator<List<String>> splitIdentifiers = new Iterator<List<String>>() {
-				@Override
-				public boolean hasNext() {
-					return remainingIdentifiers.hasNext();
-				}
+		final Iterator<String> remainingIdentifiers = userIdentifiers.iterator();
+		final Iterator<List<String>> splitIdentifiers = new Iterator<List<String>>() {
+			@Override
+			public boolean hasNext() {
+				return remainingIdentifiers.hasNext();
+			}
 
-				@Override
-				public List<String> next() {
-					if (!hasNext()) {
-						throw new NoSuchElementException();
-					}
-					List<String> batch = new ArrayList<>(50 * 1000);
-					while (batch.size() < 50 * 1000 && remainingIdentifiers.hasNext()) {
-						batch.add(remainingIdentifiers.next());
-					}
-					return batch;
+			@Override
+			public List<String> next() {
+				if (!hasNext()) {
+					throw new NoSuchElementException();
 				}
-
-				@Override
-				public void remove() {
-					throw new UnsupportedOperationException();
+				List<String> batch = new ArrayList<>(50 * 1000);
+				while (batch.size() < 50 * 1000 && remainingIdentifiers.hasNext()) {
+					batch.add(remainingIdentifiers.next());
 				}
-			};
-			final AtomicInteger batchNum = new AtomicInteger(1);
+				return batch;
+			}
 
-		plugin.getPermissionsManager().getExecutor().execute(new Runnable() {
+			@Override
+			public void remove() {
+				throw new UnsupportedOperationException();
+			}
+		};
+		final AtomicInteger batchNum = new AtomicInteger(1);
+
+		Runnable conversionTask = new Runnable() {
 			@Override
 			public void run() {
 				List<String> names = splitIdentifiers.next();
 				try {
-					for (Profile profile : repo.findProfilesByNames(names.toArray(new String[names.size()]))) {
+					backend.setPersistent(false);
+					Collection<Profile> profiles = repo.findProfilesByNames(names.toArray(new String[names.size()]));
+					Set<String> foundNames = new HashSet<>();
+					for (Profile profile : profiles) {
+						foundNames.add(profile.getName().toLowerCase(Locale.ROOT));
 						PermissionsUserData data = backend.getUserData(profile.getName());
 						data.setIdentifier(profile.getId().replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
 						data.setOption("name", profile.getName(), null);
 					}
+					for (String name : names) {
+						if (!foundNames.contains(name.toLowerCase(Locale.ROOT))) {
+							plugin.getLogger().warning("Mojang returned no UUID profile for user '" + name + "'; leaving this user unchanged.");
+						}
+					}
 				} catch (Exception e) {
 					ErrorReport.handleError("While converting batch " + batchNum.get() + " to UUID", e);
-					backend.setPersistent(true);
+					if (!(sender instanceof Player) || ((Player) sender).isOnline()) {
+						sender.sendMessage(ChatColor.RED + "UUID conversion stopped at batch " + batchNum.get() + "; see console for details.");
+					}
 					return;
+				} finally {
+					backend.setPersistent(true);
 				}
 				if (splitIdentifiers.hasNext()) {
-					plugin.getPermissionsManager().getExecutor().schedule(this, 10, TimeUnit.MINUTES);
-					plugin.getLogger().info("Completed conversion batch " + batchNum.getAndIncrement() + " of " + (int) Math.ceil(userIdentifiers.size() / 50000.0));
+					try {
+						plugin.getPermissionsManager().getExecutor().schedule(this, 10, TimeUnit.MINUTES);
+						plugin.getLogger().info("Completed conversion batch " + batchNum.getAndIncrement() + " of " + (int) Math.ceil(userIdentifiers.size() / 50000.0));
+					} catch (RuntimeException e) {
+						ErrorReport.handleError("Unable to schedule the next UUID conversion batch", e);
+					}
 				} else {
 					plugin.getLogger().info("UUID conversion complete");
 					if (!(sender instanceof Player) || ((Player) sender).isOnline()) {
 						sender.sendMessage("UUID conversion complete");
 					}
-					backend.setPersistent(true);
 				}
 			}
-		});
+		};
+		try {
+			plugin.getPermissionsManager().getExecutor().execute(conversionTask);
+		} catch (RuntimeException e) {
+			ErrorReport.handleError("Unable to start UUID conversion", e);
+			if (!(sender instanceof Player) || ((Player) sender).isOnline()) {
+				sender.sendMessage(ChatColor.RED + "Unable to start UUID conversion; see console for details.");
+			}
+		}
 	}
 
 	@Command(name = "pex",
