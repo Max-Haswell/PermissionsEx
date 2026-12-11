@@ -263,7 +263,20 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 
 	public void setDefault(boolean def, String worldName) {
 		setOption("default", String.valueOf(def), worldName);
-		callEvent(PermissionEntityEvent.Action.DEFAULTGROUP_CHANGED);
+	}
+
+	@Override
+	public void setOption(String option, String value, String worldName) {
+		boolean defaultOption = "default".equalsIgnoreCase(option);
+		if (defaultOption) {
+			for (PermissionUser user : manager.getActiveUsers()) {
+				user.clearCache();
+			}
+		}
+		super.setOption(option, value, worldName);
+		if (defaultOption) {
+			callEvent(PermissionEntityEvent.Action.DEFAULTGROUP_CHANGED);
+		}
 	}
 
 	protected void clearCache() {

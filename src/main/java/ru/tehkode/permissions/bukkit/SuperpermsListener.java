@@ -234,8 +234,11 @@ public class SuperpermsListener implements Listener {
 		try {
 			if (event.getEntity() instanceof PermissionUser) { // update user only
 				updateSelective(event, (PermissionUser) event.getEntity());
-			} else if (event.getEntity() instanceof PermissionGroup) { // update all members of group, might be resource hog
-				for (PermissionUser user : ((PermissionGroup) event.getEntity()).getActiveUsers(true)) {
+			} else if (event.getEntity() instanceof PermissionGroup) { // update all affected users, which might be resource-heavy
+				PermissionGroup group = (PermissionGroup) event.getEntity();
+				Iterable<PermissionUser> affectedUsers = event.getAction() == PermissionEntityEvent.Action.DEFAULTGROUP_CHANGED
+						? plugin.getPermissionsManager().getActiveUsers() : group.getActiveUsers(true);
+				for (PermissionUser user : affectedUsers) {
 					updateSelective(event, user);
 				}
 			}
