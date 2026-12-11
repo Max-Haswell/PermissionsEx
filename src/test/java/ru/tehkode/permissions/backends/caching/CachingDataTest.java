@@ -21,6 +21,44 @@ import static org.junit.Assert.assertTrue;
 
 public class CachingDataTest {
 	@Test
+	public void nullablePermissionAndParentWritesAreTreatedAsEmptyLists() {
+		final List<List<String>> permissionWrites = new ArrayList<>();
+		final List<List<String>> parentWrites = new ArrayList<>();
+		final QueuedExecutor executor = new QueuedExecutor();
+		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(
+				PermissionsUserData.class.getClassLoader(),
+				new Class<?>[] {PermissionsUserData.class},
+				new InvocationHandler() {
+					@Override
+					public Object invoke(Object proxy, Method method, Object[] args) {
+						if ("getPermissionsMap".equals(method.getName())
+								|| "getOptionsMap".equals(method.getName())
+								|| "getParentsMap".equals(method.getName())) return Collections.emptyMap();
+						if ("setPermissions".equals(method.getName())) {
+							permissionWrites.add(new ArrayList<>((List<String>) args[0]));
+							return null;
+						}
+						if ("setParents".equals(method.getName())) {
+							parentWrites.add(new ArrayList<>((List<String>) args[0]));
+							return null;
+						}
+						throw new UnsupportedOperationException(method.getName());
+					}
+				});
+		CachingUserData data = new CachingUserData(backing, executor, new Object());
+
+		data.setPermissions(null, "nether");
+		data.setParents(null, "nether");
+		assertTrue(data.getPermissions("nether").isEmpty());
+		assertTrue(data.getParents("nether").isEmpty());
+
+		executor.runNext();
+		executor.runNext();
+		assertEquals(Collections.singletonList(Collections.<String>emptyList()), permissionWrites);
+		assertEquals(Collections.singletonList(Collections.<String>emptyList()), parentWrites);
+	}
+
+	@Test
 	public void worldsReflectPendingCachedOptionWritesAndRemovals() {
 		final QueuedExecutor executor = new QueuedExecutor();
 		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(

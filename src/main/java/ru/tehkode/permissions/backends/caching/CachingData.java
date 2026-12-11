@@ -205,7 +205,8 @@ public abstract class CachingData implements ContextualPermissionsData {
 
 	@Override
 	public void setPermissions(List<String> permissions, final String worldName) {
-		final List<String> safePermissions = new ArrayList<>(permissions);
+		final List<String> safePermissions = permissions == null
+				? Collections.<String>emptyList() : new ArrayList<>(permissions);
 		synchronized (lock) {
 			if (this.permissions == null) {
 				loadPermissions();
@@ -354,7 +355,8 @@ public abstract class CachingData implements ContextualPermissionsData {
 
 	@Override
 	public void setParents(final List<String> rawParents, final String worldName) {
-		final List<String> safeParents = new ArrayList<>(rawParents);
+		final List<String> safeParents = rawParents == null
+				? Collections.<String>emptyList() : new ArrayList<>(rawParents);
 		synchronized (lock) {
 			if (this.parents == null) {
 				loadInheritance();
