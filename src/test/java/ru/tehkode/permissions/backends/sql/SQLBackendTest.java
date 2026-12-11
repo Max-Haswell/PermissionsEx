@@ -4,12 +4,14 @@ import org.junit.Test;
 
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -32,6 +34,13 @@ public class SQLBackendTest {
 	public void sqliteContextMigrationPreservesNewestPermissionPrecedence() {
 		String query = SQLBackend.sqliteContextMigrationCopyQuery("`target`", "`source`");
 		assertTrue(query.endsWith("ORDER BY rowid ASC"));
+	}
+
+	@Test
+	public void creatingPersistedEntityInvalidatesCachedEntityNames() {
+		assertFalse(SQLBackend.shouldInvalidateNameCache(Collections.singleton("existing"), "new", true));
+		assertTrue(SQLBackend.shouldInvalidateNameCache(Collections.singleton("existing"), "new", false));
+		assertFalse(SQLBackend.shouldInvalidateNameCache(Collections.singleton("new"), "new", false));
 	}
 
 	@Test

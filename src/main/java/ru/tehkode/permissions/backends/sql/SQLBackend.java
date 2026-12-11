@@ -319,14 +319,17 @@ public class SQLBackend extends PermissionBackend {
 	 * @param list The pointer to current cache state
 	 * @param data The data to check for presence
 	 */
+	static boolean shouldInvalidateNameCache(Set<String> cache, String identifier, boolean isVirtual) {
+		return cache == null || (!cache.contains(identifier) && !isVirtual);
+	}
+
 	private void updateNameCache(AtomicReference<Set<String>> list, PermissionsData data) {
 		Set<String> cache, newVal;
 		do {
 			newVal = cache = list.get();
-			if (cache == null || (!cache.contains(data.getIdentifier()) && !data.isVirtual())) {
+			if (shouldInvalidateNameCache(cache, data.getIdentifier(), data.isVirtual())) {
 				newVal = null;
 			}
-
 		} while (!list.compareAndSet(cache, newVal));
 	}
 

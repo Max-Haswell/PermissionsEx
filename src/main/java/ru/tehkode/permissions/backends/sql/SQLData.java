@@ -57,8 +57,8 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			}
 		}
 
-		backend.updateNameCache(this);
 		this.virtual.set(false);
+		backend.updateNameCache(this);
 	}
 
 
