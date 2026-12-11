@@ -53,6 +53,17 @@ public class MemoryBackendTest {
 	}
 
 	@Test
+	public void missingWorldInheritanceIsEmptyForNullAndEmptyWorldNames() throws Exception {
+		MemoryBackend backend = new MemoryBackend(null, null);
+		try {
+			assertEquals(Collections.<String>emptyList(), backend.getWorldInheritance(null));
+			assertEquals(Collections.<String>emptyList(), backend.getWorldInheritance(""));
+		} finally {
+			backend.close();
+		}
+	}
+
+	@Test
 	public void backendImportReplacesDestinationWorldInheritance() throws Exception {
 		MemoryBackend source = new MemoryBackend(null, null);
 		MemoryBackend destination = new MemoryBackend(null, null);

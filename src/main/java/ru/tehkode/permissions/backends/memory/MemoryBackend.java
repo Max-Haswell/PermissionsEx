@@ -166,6 +166,7 @@ public class MemoryBackend extends PermissionBackend {
 
 	@Override
 	public List<String> getWorldInheritance(String world) {
+		if (world == null || world.isEmpty()) return Collections.emptyList();
 		List<String> inheritance = worldInheritance.get(world);
 		return inheritance == null ? Collections.<String>emptyList() : inheritance;
 	}
