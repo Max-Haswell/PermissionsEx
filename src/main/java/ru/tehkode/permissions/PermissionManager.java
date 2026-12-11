@@ -502,7 +502,7 @@ public class PermissionManager {
 	 * @param groupname group's name
 	 * @return PermissionGroup object
 	 */
-	public PermissionGroup getGroup(String groupname) {
+	public synchronized PermissionGroup getGroup(String groupname) {
 		if (groupname == null || groupname.isEmpty()) {
 			return null;
 		}
