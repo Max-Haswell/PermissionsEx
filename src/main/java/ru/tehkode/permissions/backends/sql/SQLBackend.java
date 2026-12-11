@@ -449,9 +449,14 @@ public class SQLBackend extends PermissionBackend {
 		String replacementName = quoteIdentifier(getTableName("permissions_context") + "_v4_migration");
 		conn.prep("DROP TABLE IF EXISTS " + replacementName).execute();
 		conn.prep("CREATE TABLE " + replacementName + " (`id` integer PRIMARY KEY AUTOINCREMENT, `name` varchar(255) NOT NULL, `type` int NOT NULL, `context` text NOT NULL, `permission` text NOT NULL)").execute();
-		conn.prep("INSERT INTO " + replacementName + " (`name`, `type`, `context`, `permission`) SELECT `name`, `type`, `context`, `permission` FROM " + table + " ORDER BY rowid DESC").execute();
+		conn.prep(sqliteContextMigrationCopyQuery(replacementName, table)).execute();
 		conn.prep("DROP TABLE " + table).execute();
 		conn.prep("ALTER TABLE " + replacementName + " RENAME TO " + table).execute();
+	}
+
+	static String sqliteContextMigrationCopyQuery(String replacementName, String table) {
+		// Preserve insertion order so the new autoincrement ids retain DESC precedence.
+		return "INSERT INTO " + replacementName + " (`name`, `type`, `context`, `permission`) SELECT `name`, `type`, `context`, `permission` FROM " + table + " ORDER BY rowid ASC";
 	}
 
 	private static String quoteIdentifier(String identifier) {

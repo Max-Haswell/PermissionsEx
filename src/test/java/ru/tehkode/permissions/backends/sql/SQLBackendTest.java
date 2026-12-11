@@ -9,8 +9,15 @@ import java.util.concurrent.ConcurrentMap;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 public class SQLBackendTest {
+	@Test
+	public void sqliteContextMigrationPreservesNewestPermissionPrecedence() {
+		String query = SQLBackend.sqliteContextMigrationCopyQuery("`target`", "`source`");
+		assertTrue(query.endsWith("ORDER BY rowid ASC"));
+	}
+
 	@Test
 	public void staleDatabaseReadCannotOverwriteAConcurrentInheritanceUpdate() {
 		ConcurrentMap<String, List<String>> cache = new ConcurrentHashMap<>();
