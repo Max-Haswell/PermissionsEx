@@ -23,6 +23,7 @@ import ru.tehkode.utils.StringUtils;
 public class ErrorReport {
 	private static final ExecutorService ASYNC_EXEC = Executors.newSingleThreadExecutor();
 	private static final String UTF8_ENCODING = "utf-8";
+	private static final int NETWORK_TIMEOUT_MILLIS = 5000;
 	private static final URL GIST_POST_URL;
 
 	static {
@@ -58,30 +59,35 @@ public class ErrorReport {
 			return longUrl;
 		}
 
+		HttpURLConnection connection = null;
 		try {
 			URL url = new URL("http://git.io/create");
-			HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+			connection = (HttpURLConnection) url.openConnection();
+			connection.setConnectTimeout(NETWORK_TIMEOUT_MILLIS);
+			connection.setReadTimeout(NETWORK_TIMEOUT_MILLIS);
 			connection.setDoOutput(true);
 			connection.setRequestMethod("POST");
 			connection.setRequestProperty("User-Agent", "Mozilla/5.0");
+			connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
 
 			String urlParameters = "url=" + URLEncoder.encode(longUrl, UTF8_ENCODING);
+			try (OutputStream output = connection.getOutputStream()) {
+				output.write(urlParameters.getBytes(UTF8_ENCODING));
+			}
 
-			DataOutputStream wr = new DataOutputStream(connection.getOutputStream());
-			wr.writeBytes(urlParameters);
-			wr.flush();
-			wr.close();
-
-			BufferedReader rd = new BufferedReader(new InputStreamReader(connection.getInputStream()));
-			String line;
 			StringBuilder sb = new StringBuilder();
-			while ((line = rd.readLine()) != null) {
-				sb.append(line);
+			try (BufferedReader rd = new BufferedReader(new InputStreamReader(connection.getInputStream(), UTF8_ENCODING))) {
+				String line;
+				while ((line = rd.readLine()) != null) {
+					sb.append(line);
+				}
 			}
 
 			return "http://git.io/" + sb.toString();
 		} catch (Exception e) {
 			return longUrl;
+		} finally {
+			if (connection != null) connection.disconnect();
 		}
 	}
 
@@ -106,6 +112,8 @@ public class ErrorReport {
 		Reader responseReader = null;
 		try {
 			URLConnection conn = GIST_POST_URL.openConnection();
+			conn.setConnectTimeout(NETWORK_TIMEOUT_MILLIS);
+			conn.setReadTimeout(NETWORK_TIMEOUT_MILLIS);
 			conn.setDoOutput(true);
 			conn.setDoInput(true);
 			conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
