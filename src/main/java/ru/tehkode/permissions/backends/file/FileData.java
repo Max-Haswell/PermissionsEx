@@ -244,7 +244,15 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 	@Override
 	public void remove() {
 		this.config.set(nodePath, null);
-		this.save();
+		for (String key : new ArrayList<>(node.getKeys(false))) {
+			node.set(key, null);
+		}
+		this.virtual = true;
+		try {
+			this.config.save();
+		} catch (IOException e) {
+			PermissionsEx.getPermissionManager().getLogger().log(Level.SEVERE, "Error removing data for " + nodePath, e);
+		}
 	}
 
 	@Override
