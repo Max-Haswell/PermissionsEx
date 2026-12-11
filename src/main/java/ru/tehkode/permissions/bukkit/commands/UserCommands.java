@@ -250,10 +250,11 @@ public class UserCommands extends PermissionsCommand {
 
 		worldName = this.getSafeWorldName(worldName, user);
 
-		String permission = user.getMatchingExpression(args.get("permission"), worldName);
+		String requestedPermission = args.get("permission");
+		String permission = user.getMatchingExpression(requestedPermission, worldName);
 
 		if (permission == null) {
-			sender.sendMessage("Permission \"" + permission + "\" has not been set for \"Player \"" + describeUser(user));
+			sender.sendMessage(formatMissingPermissionMessage(requestedPermission, describeUser(user)));
 		} else {
 			sender.sendMessage("Player \"" + describeUser(user) + "\" " + (user.explainExpression(permission) ? "has" : "doesn't have") + " \"" + permission + "\"");
 		}
@@ -614,20 +615,42 @@ public class UserCommands extends PermissionsCommand {
 		this.informPlayer(plugin, user, "You were removed from \"" + groupName + "\" group");
 	}
 
+	static final long DEFAULT_CLEANUP_THRESHOLD_SECONDS = 30L * 86400L;
+
+	static long cleanupThresholdSeconds(String daysValue) {
+		long days = Long.parseLong(daysValue);
+		if (days < 0 || days > Long.MAX_VALUE / 86400L) {
+			throw new NumberFormatException("Threshold days are negative or too large");
+		}
+		return days * 86400L;
+	}
+
+	static long parseLastLoginTimestamp(String timestamp) {
+		try {
+			return Long.parseLong(timestamp);
+		} catch (NumberFormatException invalidTimestamp) {
+			return 0L;
+		}
+	}
+
+	static String formatMissingPermissionMessage(String permission, String userName) {
+		return "Permission \"" + permission + "\" has not been set for player \"" + userName + "\".";
+	}
+
 	@Command(name = "pex",
 			syntax = "users cleanup <group> [threshold]",
 			permission = "permissions.manage.users.cleanup",
 			description = "Clean users of specified group, which last login was before threshold (in days). By default threshold is 30 days.")
 	public void usersCleanup(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
-		long threshold = 2304000;
+		long threshold = DEFAULT_CLEANUP_THRESHOLD_SECONDS;
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(args.get("group"));
 
 		if (args.containsKey("threshold")) {
 			try {
-				threshold = Integer.parseInt(args.get("threshold")) * 86400; // 86400 - seconds in one day
+				threshold = cleanupThresholdSeconds(args.get("threshold"));
 			} catch (NumberFormatException e) {
-				sender.sendMessage(ChatColor.RED + "Threshold should be number (in days)");
+				sender.sendMessage(ChatColor.RED + "Threshold should be a non-negative number of days within the supported range");
 				return;
 			}
 		}
@@ -636,7 +659,7 @@ public class UserCommands extends PermissionsCommand {
 
 		Long deadline = (System.currentTimeMillis() / 1000L) - threshold;
 		for (PermissionUser user : group.getUsers()) {
-			int lastLogin = user.getOwnOptionInteger("last-login-time", null, 0);
+			long lastLogin = parseLastLoginTimestamp(user.getOwnOption("last-login-time", null, "0"));
 
 			if (lastLogin > 0 && lastLogin < deadline) {
 				user.remove();
