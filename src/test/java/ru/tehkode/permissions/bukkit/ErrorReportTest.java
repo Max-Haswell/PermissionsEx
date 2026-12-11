@@ -1,6 +1,7 @@
 package ru.tehkode.permissions.bukkit;
 
 import org.junit.Test;
+import org.json.simple.JSONValue;
 
 import java.util.Map;
 
@@ -19,5 +20,11 @@ public class ErrorReportTest {
 		@SuppressWarnings("unchecked")
 		Map<String, Object> report = (Map<String, Object>) files.get("report.md");
 		assertEquals("diagnostic details", report.get("content"));
+
+		String json = ErrorReport.serializeGistRequest("diagnostic details");
+		assertTrue("GitHub Gist request must be JSON", json.startsWith("{"));
+		Object parsed = JSONValue.parse(json);
+		assertTrue(parsed instanceof Map);
+		assertEquals(Boolean.FALSE, ((Map<?, ?>) parsed).get("public"));
 	}
 }

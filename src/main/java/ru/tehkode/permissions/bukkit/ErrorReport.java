@@ -11,8 +11,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
-import org.yaml.snakeyaml.DumperOptions;
-import org.yaml.snakeyaml.Yaml;
+import org.json.simple.JSONValue;
 import ru.tehkode.permissions.PermissionManager;
 import ru.tehkode.permissions.backends.PermissionBackend;
 import ru.tehkode.utils.StringUtils;
@@ -24,17 +23,6 @@ import ru.tehkode.utils.StringUtils;
 public class ErrorReport {
 	private static final ExecutorService ASYNC_EXEC = Executors.newSingleThreadExecutor();
 	private static final String UTF8_ENCODING = "utf-8";
-	private static final ThreadLocal<Yaml> YAML_INSTANCE = new ThreadLocal<Yaml>() {
-		@Override
-		protected Yaml initialValue() {
-			DumperOptions opts = new DumperOptions();
-			opts.setDefaultFlowStyle(DumperOptions.FlowStyle.FLOW);
-			opts.setDefaultScalarStyle(DumperOptions.ScalarStyle.DOUBLE_QUOTED);
-			opts.setPrettyFlow(true);
-			opts.setWidth(Integer.MAX_VALUE); // Don't wrap scalars -- json no like
-			return new Yaml(opts);
-		}
-	};
 	private static final URL GIST_POST_URL;
 
 	static {
@@ -109,22 +97,32 @@ public class ErrorReport {
 		return request;
 	}
 
+	static String serializeGistRequest(String text) {
+		return JSONValue.toJSONString(createGistRequest(text));
+	}
+
 	public static String gistText(String text) {
-		Yaml yaml = YAML_INSTANCE.get();
 		OutputStreamWriter requestWriter = null;
-		InputStream responseReader = null;
+		Reader responseReader = null;
 		try {
 			URLConnection conn = GIST_POST_URL.openConnection();
 			conn.setDoOutput(true);
 			conn.setDoInput(true);
+			conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+			conn.setRequestProperty("Accept", "application/vnd.github+json");
+			conn.setRequestProperty("User-Agent", "PermissionsEx-error-report/1.x");
 
-			yaml.dump(createGistRequest(text), (requestWriter = new OutputStreamWriter(conn.getOutputStream())));
+			requestWriter = new OutputStreamWriter(conn.getOutputStream(), "UTF-8");
+			requestWriter.write(serializeGistRequest(text));
+			requestWriter.flush();
 
-			Map<?, ?> data = (Map<?, ?>) yaml.load((responseReader = conn.getInputStream()));
-			if (data.containsKey("html_url")) {
-				return data.get("html_url").toString();
+			responseReader = new InputStreamReader(conn.getInputStream(), "UTF-8");
+			Object response = JSONValue.parse(responseReader);
+			if (response instanceof Map) {
+				Object url = ((Map<?, ?>) response).get("html_url");
+				if (url != null) return url.toString();
 			}
-		} catch (IOException e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			return null;
 		} finally {
