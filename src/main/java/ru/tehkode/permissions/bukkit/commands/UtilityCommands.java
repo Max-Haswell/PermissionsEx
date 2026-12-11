@@ -316,6 +316,11 @@ public class UtilityCommands extends PermissionsCommand {
 		}
 	}
 
+	static long getHelpPageCount(int commandCount, int count) {
+		if (count < 1) throw new IllegalArgumentException("Count must be at least 1");
+		return Math.max(1L, ((long) commandCount + count - 1L) / count);
+	}
+
 	@Command(name = "pex",
 			syntax = "help [page] [count]",
 			permission = "permissions.manage",
@@ -330,23 +335,28 @@ public class UtilityCommands extends PermissionsCommand {
 			return; // method already prints error message
 		}
 
+		if (count < 1) {
+			sender.sendMessage(ChatColor.RED + "Count must be at least 1");
+			return;
+		}
 		if (page < 1) {
 			sender.sendMessage(ChatColor.RED + "Page couldn't be lower than 1");
 			return;
 		}
 
-		int totalPages = (int) Math.ceil(commands.size() / count);
+		long totalPages = getHelpPageCount(commands.size(), count);
+		if (page > totalPages) {
+			sender.sendMessage(ChatColor.RED + "Page couldn't exceed " + totalPages);
+			return;
+		}
 
 		sender.sendMessage(ChatColor.BLUE + "PermissionsEx" + ChatColor.WHITE + " commands (page " + ChatColor.GOLD + page + "/" + totalPages + ChatColor.WHITE + "): ");
 
-		int base = count * (page - 1);
+		long base = ((long) page - 1L) * count;
+		long end = Math.min((long) commands.size(), base + count);
 
-		for (int i = base; i < base + count; i++) {
-			if (i >= commands.size()) {
-				break;
-			}
-
-			Command command = commands.get(i).getMethodAnnotation();
+		for (long i = base; i < end; i++) {
+			Command command = commands.get((int) i).getMethodAnnotation();
 			String commandName = String.format("/%s %s", command.name(), command.syntax()).replace("<", ChatColor.BOLD.toString() + ChatColor.RED + "<").replace(">", ">" + ChatColor.RESET + ChatColor.GOLD.toString()).replace("[", ChatColor.BOLD.toString() + ChatColor.BLUE + "[").replace("]", "]" + ChatColor.RESET + ChatColor.GOLD.toString());
 
 
