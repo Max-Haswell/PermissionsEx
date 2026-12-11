@@ -97,6 +97,18 @@ public class ErrorReport {
 		}
 	}
 
+	static Map<String, Object> createGistRequest(String text) {
+		Map<String, Object> request = new HashMap<>();
+		request.put("description", "PEX Error Report");
+		request.put("public", Boolean.FALSE);
+		Map<String, Object> singleFile = new HashMap<>();
+		singleFile.put("content", text);
+		Map<String, Object> files = new HashMap<>();
+		files.put("report.md", singleFile);
+		request.put("files", files);
+		return request;
+	}
+
 	public static String gistText(String text) {
 		Yaml yaml = YAML_INSTANCE.get();
 		OutputStreamWriter requestWriter = null;
@@ -106,16 +118,7 @@ public class ErrorReport {
 			conn.setDoOutput(true);
 			conn.setDoInput(true);
 
-			Map<String, Object> request = new HashMap<>();		// {
-			request.put("description", "PEX Error Report");	   //	 "description": "PEX Error Report",
-			request.put("public", "false");					   //	 "public": false,
-			Map<String, Object> filesMap = new HashMap<>();	   //	 "files": {
-			Map<String, Object> singleFileMap = new HashMap<>();  //		 "report.md": {
-			singleFileMap.put("content", text);				   //			 "content": <text>
-			filesMap.put("report.md", singleFileMap);			 //		 }
-			request.put("files", filesMap);					   //	 }
-																  // }
-			yaml.dump(request, (requestWriter = new OutputStreamWriter(conn.getOutputStream())));
+			yaml.dump(createGistRequest(text), (requestWriter = new OutputStreamWriter(conn.getOutputStream())));
 
 			Map<?, ?> data = (Map<?, ?>) yaml.load((responseReader = conn.getInputStream()));
 			if (data.containsKey("html_url")) {
