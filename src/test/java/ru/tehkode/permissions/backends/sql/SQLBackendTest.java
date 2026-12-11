@@ -17,6 +17,13 @@ import static org.junit.Assert.assertTrue;
 
 public class SQLBackendTest {
 	@Test
+	public void nullablePermissionAndParentListsNormalizeToEmptyLists() {
+		assertEquals(Collections.<String>emptyList(), SQLData.<String>emptyIfNull(null));
+		List<String> values = Arrays.asList("one");
+		assertSame(values, SQLData.emptyIfNull(values));
+	}
+
+	@Test
 	public void sqliteEntityLookupsRemainCaseInsensitive() throws Exception {
 		Properties defaults = new Properties();
 		Properties sqlite = new Properties();

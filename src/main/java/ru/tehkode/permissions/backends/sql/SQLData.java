@@ -142,6 +142,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 
 	@Override
 	public void setPermissions(List<String> permissions, String worldName) {
+		permissions = emptyIfNull(permissions);
 		if (worldName == null) {
 			worldName = "";
 		}
@@ -446,6 +447,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 
 	@Override
 	public void setParents(List<String> parents, String worldName) {
+		parents = emptyIfNull(parents);
 		if (this.isVirtual()) {
 			this.save();
 		}
@@ -478,6 +480,10 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			throw new RuntimeException(e);
 		}
 
+	}
+
+	static <T> List<T> emptyIfNull(List<T> values) {
+		return values == null ? Collections.<T>emptyList() : values;
 	}
 
 	private void rollbackTransaction(SQLConnection conn, Throwable failure) {
