@@ -347,9 +347,9 @@ public class PermissionManager {
 			user = new PermissionUser(identifier, data, this);
 			user.initialize();
 			if (store) {
-				PermissionUser newUser = this.users.put(identifier, user);
-				if (newUser != null) {
-					user = newUser;
+				PermissionUser existingUser = this.users.putIfAbsent(identifier, user);
+				if (existingUser != null) {
+					user = existingUser;
 				}
 			}
 		} else {

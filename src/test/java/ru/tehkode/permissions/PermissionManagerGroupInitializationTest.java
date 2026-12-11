@@ -27,6 +27,45 @@ import static org.junit.Assert.assertTrue;
 
 public class PermissionManagerGroupInitializationTest {
 	@Test
+	public void concurrentUserLookupKeepsOneCachedInstance() throws Exception {
+		MemoryConfiguration rawConfig = new MemoryConfiguration();
+		rawConfig.set("permissions.backend", "memory");
+		PermissionBackend.registerBackendAlias("memory", MemoryBackend.class);
+		final NativeInterface nativeInterface = new TestNativeInterface() {
+			@Override public String UUIDToName(UUID uid) { return "legacy-name"; }
+		};
+		final PermissionManager manager = new PermissionManager(new PermissionsExConfig(rawConfig, null),
+				Logger.getAnonymousLogger(), nativeInterface);
+		final PermissionBackend previousBackend = manager.backend;
+		final CountDownLatch lookupsReady = new CountDownLatch(2);
+		final CountDownLatch continueLookups = new CountDownLatch(1);
+		manager.backend = new BlockingUserBackend(manager, rawConfig, lookupsReady, continueLookups);
+		previousBackend.close();
+
+		ExecutorService callers = Executors.newFixedThreadPool(2);
+		final UUID userId = UUID.randomUUID();
+		try {
+			Future<PermissionUser> first = callers.submit(new Callable<PermissionUser>() {
+				@Override public PermissionUser call() { return manager.getUser(userId); }
+			});
+			Future<PermissionUser> second = callers.submit(new Callable<PermissionUser>() {
+				@Override public PermissionUser call() { return manager.getUser(userId); }
+			});
+			assertTrue("concurrent user lookups did not reach the backend", lookupsReady.await(5, TimeUnit.SECONDS));
+			continueLookups.countDown();
+
+			PermissionUser firstUser = first.get(5, TimeUnit.SECONDS);
+			PermissionUser secondUser = second.get(5, TimeUnit.SECONDS);
+			assertSame(firstUser, secondUser);
+			assertSame(firstUser, manager.getUser(userId));
+		} finally {
+			continueLookups.countDown();
+			callers.shutdownNow();
+			manager.end();
+		}
+	}
+
+	@Test
 	public void concurrentLookupWaitsUntilGroupInitializationCompletes() throws Exception {
 		MemoryConfiguration rawConfig = new MemoryConfiguration();
 		rawConfig.set("permissions.backend", "memory");
@@ -65,6 +104,33 @@ public class PermissionManagerGroupInitializationTest {
 			finishInitialization.countDown();
 			callers.shutdownNow();
 			manager.end();
+		}
+	}
+
+	private static class BlockingUserBackend extends MemoryBackend {
+		private final CountDownLatch lookupsReady;
+		private final CountDownLatch continueLookups;
+
+		private BlockingUserBackend(PermissionManager manager, MemoryConfiguration config,
+				CountDownLatch lookupsReady, CountDownLatch continueLookups) throws Exception {
+			super(manager, config);
+			this.lookupsReady = lookupsReady;
+			this.continueLookups = continueLookups;
+		}
+
+		@Override
+		public PermissionsUserData getUserData(String userName) {
+			PermissionsUserData data = super.getUserData(userName);
+			lookupsReady.countDown();
+			try {
+				if (!continueLookups.await(5, TimeUnit.SECONDS)) {
+					throw new IllegalStateException("test timed out waiting to release user lookups");
+				}
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new IllegalStateException("user lookup interrupted", e);
+			}
+			return data;
 		}
 	}
 
