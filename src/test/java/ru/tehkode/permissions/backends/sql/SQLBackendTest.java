@@ -2,8 +2,10 @@ package ru.tehkode.permissions.backends.sql;
 
 import org.junit.Test;
 
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -12,6 +14,20 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class SQLBackendTest {
+	@Test
+	public void sqliteEntityLookupsRemainCaseInsensitive() throws Exception {
+		Properties defaults = new Properties();
+		Properties sqlite = new Properties();
+		try (InputStream defaultQueries = getClass().getResourceAsStream("/sql/default/queries.properties");
+				InputStream sqliteQueries = getClass().getResourceAsStream("/sql/sqlite/queries.properties")) {
+			defaults.load(defaultQueries);
+			sqlite.load(sqliteQueries);
+		}
+		SQLQueryCache cache = new SQLQueryCache(sqlite, new SQLQueryCache(defaults, null));
+		assertTrue(cache.getQuery("entity.fetch").contains("COLLATE NOCASE"));
+		assertTrue(cache.getQuery("entity.exists").contains("COLLATE NOCASE"));
+	}
+
 	@Test
 	public void sqliteContextMigrationPreservesNewestPermissionPrecedence() {
 		String query = SQLBackend.sqliteContextMigrationCopyQuery("`target`", "`source`");
