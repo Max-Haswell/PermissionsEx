@@ -268,7 +268,7 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 
 	protected void clearCache() {
 		this.dirtyWeight = true;
-		for (PermissionUser user : this.getActiveUsers()) {
+		for (PermissionUser user : this.getActiveUsers(true)) {
 			user.clearCache();
 		}
 	}
