@@ -209,6 +209,7 @@ public class UtilityCommands extends PermissionsCommand {
 			}
 		};
 		final AtomicInteger batchNum = new AtomicInteger(1);
+		final AtomicInteger conflictingUuidRecords = new AtomicInteger();
 
 		Runnable conversionTask = new Runnable() {
 			@Override
@@ -221,8 +222,12 @@ public class UtilityCommands extends PermissionsCommand {
 					for (Profile profile : profiles) {
 						foundNames.add(profile.getName().toLowerCase(Locale.ROOT));
 						PermissionsUserData data = backend.getUserData(profile.getName());
-						data.setIdentifier(profile.getId().replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
-						data.setOption("name", profile.getName(), null);
+						String uuid = profile.getId().replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5");
+						if (!migrateUserRecord(data, uuid, profile.getName())) {
+							conflictingUuidRecords.incrementAndGet();
+							plugin.getLogger().warning("Could not convert user '" + profile.getName()
+									+ "': UUID " + uuid + " already has a permission record; leaving the legacy record unchanged.");
+						}
 					}
 					for (String name : names) {
 						if (!foundNames.contains(name.toLowerCase(Locale.ROOT))) {
@@ -231,9 +236,8 @@ public class UtilityCommands extends PermissionsCommand {
 					}
 				} catch (Exception e) {
 					ErrorReport.handleError("While converting batch " + batchNum.get() + " to UUID", e);
-					if (!(sender instanceof Player) || ((Player) sender).isOnline()) {
-						sender.sendMessage(ChatColor.RED + "UUID conversion stopped at batch " + batchNum.get() + "; see console for details.");
-					}
+					sendConversionMessage(plugin, sender,
+							ChatColor.RED + "UUID conversion stopped at batch " + batchNum.get() + "; see console for details.");
 					return;
 				} finally {
 					backend.setPersistent(true);
@@ -246,10 +250,11 @@ public class UtilityCommands extends PermissionsCommand {
 						ErrorReport.handleError("Unable to schedule the next UUID conversion batch", e);
 					}
 				} else {
-					plugin.getLogger().info("UUID conversion complete");
-					if (!(sender instanceof Player) || ((Player) sender).isOnline()) {
-						sender.sendMessage("UUID conversion complete");
-					}
+					int conflicts = conflictingUuidRecords.get();
+					plugin.getLogger().info("UUID conversion complete" + (conflicts == 0 ? "" : " with " + conflicts + " UUID conflicts"));
+					sendConversionMessage(plugin, sender, conflicts == 0
+							? "UUID conversion complete"
+							: "UUID conversion complete; " + conflicts + " user(s) were left unchanged because their UUIDs already exist. See console for details.");
 				}
 			}
 		};
@@ -301,6 +306,27 @@ public class UtilityCommands extends PermissionsCommand {
 			sender.sendMessage(debugStatusMessage);
 		}
 		plugin.getLogger().warning(debugStatusMessage);
+	}
+
+	static boolean migrateUserRecord(PermissionsUserData data, String uuid, String name) {
+		if (!data.setIdentifier(uuid)) return false;
+		data.setOption("name", name, null);
+		return true;
+	}
+
+	private static void sendConversionMessage(final PermissionsEx plugin, final CommandSender sender, final String message) {
+		try {
+			plugin.getServer().getScheduler().runTask(plugin, new Runnable() {
+				@Override
+				public void run() {
+					if (!(sender instanceof Player) || ((Player) sender).isOnline()) {
+						sender.sendMessage(message);
+					}
+				}
+			});
+		} catch (RuntimeException e) {
+			plugin.getLogger().log(Level.FINE, "Could not notify the command sender about UUID conversion", e);
+		}
 	}
 
 	private static int tryGetInt(CommandSender sender, Map<String, String> args, String key, int def) {
