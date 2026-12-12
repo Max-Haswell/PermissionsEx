@@ -42,6 +42,7 @@ public class RegexPermissions {
 	public void onDisable() {
 		subscriptionHandler.uninject();
 		uninjectAllPermissibles();
+		permsList.uninject();
 	}
 
 	public boolean hasDebugMode() {

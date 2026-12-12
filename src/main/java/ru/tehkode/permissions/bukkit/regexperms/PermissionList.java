@@ -22,17 +22,23 @@ public class PermissionList extends HashMap<String, Permission> {
 	private static FieldReplacer<PluginManager, Map> INJECTOR;
 
 	private static final Map<Class<?>, FieldReplacer<Permission, Map>> CHILDREN_MAPS = new HashMap<>();
+	private final PluginManager manager;
 	/**
 	 * key = child permission; value = (parent permission, value parent gives child)
 	 */
 	private final Map<String, Set<Map.Entry<String, Boolean>>> childParentMapping = new HashMap<>();
 
 	public PermissionList() {
-		super();
+		this(Collections.<String, Permission>emptyMap(), null);
 	}
 
 	public PermissionList(Map<? extends String, ? extends Permission> existing) {
+		this(existing, null);
+	}
+
+	private PermissionList(Map<? extends String, ? extends Permission> existing, PluginManager manager) {
 		super(existing);
+		this.manager = manager;
 		for (Permission permission : values()) {
 			registerPermission(permission);
 		}
@@ -134,9 +140,24 @@ public class PermissionList extends HashMap<String, Permission> {
 		}
 		Map existing = INJECTOR.get(manager);
 		@SuppressWarnings("unchecked")
-		PermissionList list = new PermissionList(existing);
+		PermissionList list = new PermissionList(existing, manager);
 		INJECTOR.set(manager, list);
 		return list;
+	}
+
+	/** Restore a plain permission map when this list is still installed in Bukkit. */
+	public void uninject() {
+		if (manager == null || INJECTOR == null) {
+			return;
+		}
+		boolean stillInstalled = INJECTOR.get(manager) == this;
+		Map<String, Permission> restored = stillInstalled ? new HashMap<>(this) : null;
+		for (Permission permission : values()) {
+			detachPermission(permission);
+		}
+		if (stillInstalled) {
+			INJECTOR.set(manager, restored);
+		}
 	}
 
 	private void detachPermission(Permission permission) {
