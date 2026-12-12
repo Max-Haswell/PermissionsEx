@@ -76,12 +76,14 @@ public abstract class CachingData implements ContextualPermissionsData {
 		if (isExecutingWithLock()) {
 			task.run();
 		} else {
-			executeWithLock(new Runnable() {
-				@Override
-				public void run() {
-					task.run();
-				}
-			});
+			synchronized (lock) {
+				executeWithLock(new Runnable() {
+					@Override
+					public void run() {
+						task.run();
+					}
+				});
+			}
 		}
 		try {
 			return task.get();
@@ -143,12 +145,12 @@ public abstract class CachingData implements ContextualPermissionsData {
 			if (contextualPermissions == null) loadContextualPermissions();
 			if (safePermissions == null || safePermissions.isEmpty()) contextualPermissions.remove(context);
 			else contextualPermissions.put(context, safePermissions);
+			execute(new Runnable() {
+				@Override public void run() {
+					((ContextualPermissionsData) getBackingData()).setContextualPermissions(context, safePermissions);
+				}
+			});
 		}
-		execute(new Runnable() {
-			@Override public void run() {
-				((ContextualPermissionsData) getBackingData()).setContextualPermissions(context, safePermissions);
-			}
-		});
 	}
 
 	protected void loadOptions() {
@@ -213,13 +215,13 @@ public abstract class CachingData implements ContextualPermissionsData {
 			}
 			this.permissions.put(worldName, safePermissions);
 			clearWorldsCache();
+			execute(new Runnable() {
+				@Override
+				public void run() {
+					getBackingData().setPermissions(safePermissions, worldName);
+				}
+			});
 		}
-		execute(new Runnable() {
-			@Override
-			public void run() {
-				getBackingData().setPermissions(safePermissions, worldName);
-			}
-		});
 	}
 
 	@Override
@@ -305,13 +307,13 @@ public abstract class CachingData implements ContextualPermissionsData {
 				optionsMap.put(option, value);
 			}
 			clearWorldsCache();
+			execute(new Runnable() {
+				@Override
+				public void run() {
+					getBackingData().setOption(option, value, world);
+				}
+			});
 		}
-		execute(new Runnable() {
-			@Override
-			public void run() {
-				getBackingData().setOption(option, value, world);
-			}
-		});
 	}
 
 	@Override
@@ -363,13 +365,13 @@ public abstract class CachingData implements ContextualPermissionsData {
 			}
 			this.parents.put(worldName, Collections.unmodifiableList(new ArrayList<>(safeParents)));
 			clearWorldsCache();
+			execute(new Runnable() {
+				@Override
+				public void run() {
+					getBackingData().setParents(safeParents, worldName);
+				}
+			});
 		}
-		execute(new Runnable() {
-			@Override
-			public void run() {
-				getBackingData().setParents(safeParents, worldName);
-			}
-		});
 	}
 
 	@Override
@@ -379,12 +381,14 @@ public abstract class CachingData implements ContextualPermissionsData {
 
 	@Override
 	public void save() {
-		execute(new Runnable() {
-			@Override
-			public void run() {
-				getBackingData().save();
-			}
-		});
+		synchronized (lock) {
+			execute(new Runnable() {
+				@Override
+				public void run() {
+					getBackingData().save();
+				}
+			});
+		}
 	}
 
 	@Override

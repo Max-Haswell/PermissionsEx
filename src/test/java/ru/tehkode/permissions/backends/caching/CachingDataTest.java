@@ -59,6 +59,50 @@ public class CachingDataTest {
 	}
 
 	@Test
+	public void concurrentWritesPersistInTheSameOrderAsTheCache() throws Exception {
+		final List<List<String>> permissionWrites = Collections.synchronizedList(new ArrayList<List<String>>());
+		final ReorderingExecutor executor = new ReorderingExecutor();
+		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(
+				PermissionsUserData.class.getClassLoader(),
+				new Class<?>[] {PermissionsUserData.class},
+				new InvocationHandler() {
+					@Override
+					public Object invoke(Object proxy, Method method, Object[] args) {
+						if ("getPermissionsMap".equals(method.getName())) return Collections.emptyMap();
+						if ("setPermissions".equals(method.getName())) {
+							permissionWrites.add(new ArrayList<>((List<String>) args[0]));
+							return null;
+						}
+						throw new UnsupportedOperationException(method.getName());
+					}
+				});
+		final CachingUserData data = new CachingUserData(backing, executor, new Object());
+		final AtomicReference<Throwable> failure = new AtomicReference<>();
+		Thread first = new Thread(new Runnable() {
+			@Override public void run() {
+				try { data.setPermissions(Collections.singletonList("first"), "world"); }
+				catch (Throwable t) { failure.set(t); }
+			}
+		});
+		first.start();
+		assertTrue(executor.awaitFirstSubmission());
+		Thread second = new Thread(new Runnable() {
+			@Override public void run() {
+				try { data.setPermissions(Collections.singletonList("second"), "world"); }
+				catch (Throwable t) { failure.set(t); }
+			}
+		});
+		second.start();
+		first.join(2000);
+		second.join(2000);
+		assertTrue("writes should finish", !first.isAlive() && !second.isAlive());
+		if (failure.get() != null) throw new AssertionError(failure.get());
+
+		executor.runAll();
+		assertEquals(data.getPermissions("world"), permissionWrites.get(permissionWrites.size() - 1));
+	}
+
+	@Test
 	public void worldsReflectPendingCachedOptionWritesAndRemovals() {
 		final QueuedExecutor executor = new QueuedExecutor();
 		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(
@@ -133,6 +177,42 @@ public class CachingDataTest {
 			throw new AssertionError(failure.get());
 		}
 		assertEquals(java.util.Arrays.asList("write", "remove"), operations);
+	}
+
+	private static class ReorderingExecutor implements Executor {
+		private final BlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
+		private final CountDownLatch firstSubmission = new CountDownLatch(1);
+		private final CountDownLatch secondSubmission = new CountDownLatch(1);
+		private int submissions;
+
+		@Override
+		public void execute(Runnable command) {
+			int submission;
+			synchronized (this) {
+				submission = ++submissions;
+			}
+			if (submission == 1) {
+				firstSubmission.countDown();
+				try {
+					secondSubmission.await(150, TimeUnit.MILLISECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					throw new RuntimeException(e);
+				}
+			} else if (submission == 2) {
+				secondSubmission.countDown();
+			}
+			tasks.add(command);
+		}
+
+		private boolean awaitFirstSubmission() throws InterruptedException {
+			return firstSubmission.await(1, TimeUnit.SECONDS);
+		}
+
+		private void runAll() {
+			Runnable task;
+			while ((task = tasks.poll()) != null) task.run();
+		}
 	}
 
 	private static class QueuedExecutor implements Executor {
