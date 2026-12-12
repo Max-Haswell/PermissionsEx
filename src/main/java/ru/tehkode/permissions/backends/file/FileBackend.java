@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * @author code
@@ -42,7 +43,7 @@ public class FileBackend extends PermissionBackend {
 	public final static char PATH_SEPARATOR = '/';
 	public FileConfig permissions;
 	public File permissionsFile;
-	private final Map<String, List<String>> worldInheritanceCache = new ConcurrentHashMap<>();
+	private final ConcurrentMap<String, List<String>> worldInheritanceCache = new ConcurrentHashMap<>();
 	private final Object lock = new Object();
 
 	public FileBackend(PermissionManager manager, ConfigurationSection config) throws PermissionBackendException {
@@ -145,8 +146,7 @@ public class FileBackend extends PermissionBackend {
 					parentWorlds = this.permissions.getStringList(buildPath("worlds", world, "inheritance"));
 					if (parentWorlds != null) {
 						parentWorlds = Collections.unmodifiableList(parentWorlds);
-						worldInheritanceCache.put(world, parentWorlds);
-						return parentWorlds;
+						return cacheWorldInheritance(worldInheritanceCache, world, parentWorlds);
 					}
 				}
 			} else {
@@ -155,6 +155,12 @@ public class FileBackend extends PermissionBackend {
 		}
 
 		return Collections.emptyList();
+	}
+
+	static List<String> cacheWorldInheritance(ConcurrentMap<String, List<String>> cache,
+			String world, List<String> loaded) {
+		List<String> current = cache.putIfAbsent(world, loaded);
+		return current == null ? loaded : current;
 	}
 
 	@Override
