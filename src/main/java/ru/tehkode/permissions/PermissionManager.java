@@ -96,12 +96,21 @@ public class PermissionManager {
 		return config;
 	}
 
+	static long remainingTimedGroupDelayMillis(long expirationSeconds, long nowMillis) {
+		long nowSeconds = nowMillis / 1000L;
+		if (expirationSeconds <= nowSeconds) return 0L;
+		long secondsUntilExpiration = expirationSeconds - nowSeconds;
+		if (secondsUntilExpiration > Long.MAX_VALUE / 1000L) return Long.MAX_VALUE;
+		return secondsUntilExpiration * 1000L - nowMillis % 1000L;
+	}
+
 	void scheduleTimedGroupsCheck(long nextExpiration, final String identifier) {
-		final long newDelay = Math.max(0L, nextExpiration - (System.currentTimeMillis() / 1000L));
+		final long newDelayMillis = remainingTimedGroupDelayMillis(nextExpiration, System.currentTimeMillis());
 		synchronized (clearTimedGroupsTasks) {
 			if (stopping || executor == null || executor.isShutdown()) return;
 			ScheduledFuture<?> future = clearTimedGroupsTasks.get(identifier);
-			if (future != null && !future.isDone() && future.getDelay(TimeUnit.SECONDS) <= newDelay) {
+			if (future != null && !future.isDone()
+						&& future.getDelay(TimeUnit.NANOSECONDS) <= TimeUnit.MILLISECONDS.toNanos(newDelayMillis)) {
 				return;
 			}
 			if (future != null) {
@@ -123,7 +132,7 @@ public class PermissionManager {
 					}
 				}
 			};
-			scheduled[0] = executor.schedule(task, newDelay, TimeUnit.SECONDS);
+			scheduled[0] = executor.schedule(task, newDelayMillis, TimeUnit.MILLISECONDS);
 			clearTimedGroupsTasks.put(identifier, scheduled[0]);
 		}
 	}
