@@ -728,14 +728,22 @@ public class SQLBackend extends PermissionBackend {
 
 	@Override
 	public void close() throws PermissionBackendException {
-		super.close();
+		PermissionBackendException failure = null;
+		try {
+			super.close();
+		} catch (PermissionBackendException e) {
+			failure = e;
+		}
 		if (ds != null) {
 			try {
 				ds.close();
 			} catch (SQLException e) {
-				throw new PermissionBackendException("Error while closing", e);
+				PermissionBackendException closeFailure = new PermissionBackendException("Error while closing", e);
+				if (failure == null) failure = closeFailure;
+				else failure.addSuppressed(closeFailure);
 			}
 		}
+		if (failure != null) throw failure;
 	}
 
 }

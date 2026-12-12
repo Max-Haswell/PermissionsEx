@@ -206,6 +206,7 @@ public abstract class PermissionBackend {
 				}
 			}
 		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
 			throw new PermissionBackendException(e);
 		}
 	}
