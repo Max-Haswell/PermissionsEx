@@ -31,6 +31,15 @@ import ru.tehkode.permissions.exceptions.RankingException;
 
 public class PromotionCommands extends PermissionsCommand {
 
+	static Integer parseRank(String value) {
+		if (value == null) return null;
+		try {
+			return Integer.valueOf(value.trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
 	@Command(name = "pex",
 			syntax = "group <group> rank [rank] [ladder]",
 			description = "Get or set <group> [rank] [ladder]",
@@ -47,13 +56,12 @@ public class PromotionCommands extends PermissionsCommand {
 		}
 
 		if (args.get("rank") != null) {
-			String newRank = args.get("rank").trim();
-
-			try {
-				group.setRank(Integer.parseInt(newRank));
-			} catch (NumberFormatException e) {
+			Integer newRank = parseRank(args.get("rank"));
+			if (newRank == null) {
 				sender.sendMessage("Wrong rank. Make sure it's number.");
+				return;
 			}
+			group.setRank(newRank);
 
 			if (args.containsKey("ladder")) {
 				group.setRankLadder(args.get("ladder"));
