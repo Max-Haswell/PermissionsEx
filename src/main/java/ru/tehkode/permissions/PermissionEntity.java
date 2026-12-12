@@ -727,8 +727,14 @@ public abstract class PermissionEntity {
 	 */
 	public int getTimedPermissionLifetime(String permission, String world) {
 		String key = timedPermissionKey(world == null ? "" : world, permission);
-		Long expiresAt = timedPermissionsTime.get(key);
-		return expiresAt == null ? 0 : (int) (expiresAt - (System.currentTimeMillis() / 1000L));
+		synchronized (timedPermissions) {
+			return remainingTimedPermissionLifetime(timedPermissionsTime.get(key), System.currentTimeMillis() / 1000L);
+		}
+	}
+
+	static int remainingTimedPermissionLifetime(Long expiresAt, long now) {
+		if (expiresAt == null || expiresAt <= now) return 0;
+		return (int) (expiresAt - now);
 	}
 
 	/**
