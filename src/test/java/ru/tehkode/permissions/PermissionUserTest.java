@@ -55,6 +55,12 @@ public class PermissionUserTest {
 	}
 
 	@Test
+	public void treatsNullReplacementMembershipsAsClearingAllGroups() {
+		assertEquals(java.util.Arrays.asList("Admins", "Members"),
+				PermissionUser.getRemovedGroupIdentifiers(java.util.Arrays.asList("Admins", "Members"), null));
+	}
+
+	@Test
 	public void findsTimedGroupOptionsWithoutDependingOnGroupNameCase() {
 		java.util.Map<String, String> options = new java.util.HashMap<>();
 		options.put("group-Admins-until", "123");

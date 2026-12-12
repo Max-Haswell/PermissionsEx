@@ -1077,6 +1077,7 @@ public abstract class PermissionEntity {
 	}
 
 	public void setParents(List<PermissionGroup> parents, String world) {
+		if (parents == null) parents = Collections.emptyList();
 		List<String> parentNames = new LinkedList<>();
 		for (PermissionGroup group : parents) {
 			parentNames.add(group.getIdentifier());
@@ -1093,6 +1094,7 @@ public abstract class PermissionEntity {
 	}
 
 	public void setParentsIdentifier(List<String> parentNames, String world) {
+		if (parentNames == null) parentNames = Collections.emptyList();
 		getData().setParents(parentNames, world);
 		clearCache();
 		this.callEvent(PermissionEntityEvent.Action.INHERITANCE_CHANGED);

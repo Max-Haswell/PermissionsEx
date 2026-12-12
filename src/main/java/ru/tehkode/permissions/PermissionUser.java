@@ -217,6 +217,7 @@ public class PermissionUser extends PermissionEntity {
 	}
 
 	static List<String> getRemovedGroupIdentifiers(List<String> oldGroups, List<String> newGroups) {
+		if (newGroups == null) newGroups = Collections.emptyList();
 		List<String> removed = new ArrayList<>();
 		for (String oldGroup : oldGroups) {
 			if (oldGroup != null && !oldGroup.trim().isEmpty()
