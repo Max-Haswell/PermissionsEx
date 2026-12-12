@@ -36,6 +36,8 @@ public class PermissionGroupTest {
 		assertNull(PermissionGroup.normalizeRankLadder(null));
 		assertNull(PermissionGroup.normalizeRankLadder(""));
 		assertNull(PermissionGroup.normalizeRankLadder("default"));
+		assertNull(PermissionGroup.normalizeRankLadder("Default"));
+		assertNull(PermissionGroup.normalizeRankLadder("DEFAULT"));
 	}
 
 	@Test

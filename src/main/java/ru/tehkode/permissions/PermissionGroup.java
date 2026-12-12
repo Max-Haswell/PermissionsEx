@@ -117,7 +117,7 @@ public class PermissionGroup extends PermissionEntity implements Comparable<Perm
 	 * @param rankLadder Name of rank ladder
 	 */
 	static String normalizeRankLadder(String rankLadder) {
-		return rankLadder == null || rankLadder.isEmpty() || rankLadder.equals("default") ? null : rankLadder;
+		return rankLadder == null || rankLadder.isEmpty() || rankLadder.equalsIgnoreCase("default") ? null : rankLadder;
 	}
 
 	public void setRankLadder(String rankLadder) {
