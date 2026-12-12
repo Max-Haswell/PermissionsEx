@@ -134,16 +134,17 @@ public class PermissiblePEX extends PermissibleBase {
 				return res.toBoolean();
 			case UNDEFINED:
 			default:
-				if (super.isPermissionSet(permission)) {
-					final boolean ret = super.hasPermission(permission);
-					if (isDebug()) {
-						plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', superperms-matched a value of " + ret);
+				synchronized (permissionsLock) {
+					if (super.isPermissionSet(permission)) {
+						final boolean ret = super.hasPermission(permission);
+						if (isDebug()) {
+							plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', superperms-matched a value of " + ret);
+						}
+						return ret;
 					}
-					return ret;
-				} else {
-					Permission perm = player.getServer().getPluginManager().getPermission(permission);
-					return perm == null ? Permission.DEFAULT_PERMISSION.getValue(player.isOp()) : perm.getDefault().getValue(player.isOp());
 				}
+				Permission perm = player.getServer().getPluginManager().getPermission(permission);
+				return perm == null ? Permission.DEFAULT_PERMISSION.getValue(player.isOp()) : perm.getDefault().getValue(player.isOp());
 		}
 	}
 
@@ -157,15 +158,16 @@ public class PermissiblePEX extends PermissibleBase {
 				return res.toBoolean();
 			case UNDEFINED:
 			default:
-				if (super.isPermissionSet(permission.getName())) {
-					final boolean ret = super.hasPermission(permission);
-					if (isDebug()) {
-						plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission.getName() + "', superperms-matched a value of " + ret);
+				synchronized (permissionsLock) {
+					if (super.isPermissionSet(permission.getName())) {
+						final boolean ret = super.hasPermission(permission);
+						if (isDebug()) {
+							plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission.getName() + "', superperms-matched a value of " + ret);
+						}
+						return ret;
 					}
-					return ret;
-				} else {
-					return permission.getDefault().getValue(player.isOp());
 				}
+				return permission.getDefault().getValue(player.isOp());
 		}
 	}
 
@@ -200,7 +202,11 @@ public class PermissiblePEX extends PermissibleBase {
 
 	@Override
 	public boolean isPermissionSet(String permission) {
-		return super.isPermissionSet(permission) || permissionValue(permission) != PermissionCheckResult.UNDEFINED;
+		boolean explicitlySet;
+		synchronized (permissionsLock) {
+			explicitlySet = super.isPermissionSet(permission);
+		}
+		return explicitlySet || permissionValue(permission) != PermissionCheckResult.UNDEFINED;
 	}
 
 
