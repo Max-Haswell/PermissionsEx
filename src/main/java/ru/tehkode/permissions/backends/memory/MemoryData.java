@@ -101,7 +101,7 @@ public class MemoryData implements PermissionsGroupData, PermissionsUserData {
 	@Override
 	public synchronized void setOption(String option, String value, String worldName) {
 		Map<String, String> options = worldsOptions.get(worldName);
-		if (value == null) {
+		if (value == null || value.isEmpty()) {
 			if (options != null) {
 				options.remove(option);
 				if (options.isEmpty()) worldsOptions.remove(worldName);

@@ -157,7 +157,13 @@ public abstract class CachingData implements ContextualPermissionsData {
 		synchronized (lock) {
 			this.options = new HashMap<>();
 			for (Map.Entry<String, Map<String, String>> e : getBackingData().getOptionsMap().entrySet()) {
-				this.options.put(e.getKey(), new HashMap<>(e.getValue()));
+				Map<String, String> optionValues = new HashMap<>();
+				for (Map.Entry<String, String> option : e.getValue().entrySet()) {
+					if (option.getValue() != null && !option.getValue().isEmpty()) {
+						optionValues.put(option.getKey(), option.getValue());
+					}
+				}
+				if (!optionValues.isEmpty()) this.options.put(e.getKey(), optionValues);
 			}
 		}
 	}
@@ -289,28 +295,29 @@ public abstract class CachingData implements ContextualPermissionsData {
 
 	@Override
 	public void setOption(final String option, final String value, final String world) {
+		final String storedValue = value == null || value.isEmpty() ? null : value;
 		synchronized (lock) {
 			if (options == null) {
 				loadOptions();
 			}
 			Map<String, String> optionsMap = options.get(world);
-			if (optionsMap == null && value != null) {
+			if (optionsMap == null && storedValue != null) {
 				optionsMap = new HashMap<>();
 				options.put(world, optionsMap);
 			}
-			if (value == null) {
+			if (storedValue == null) {
 				if (optionsMap != null) {
 					optionsMap.remove(option);
 					if (optionsMap.isEmpty()) options.remove(world);
 				}
 			} else {
-				optionsMap.put(option, value);
+				optionsMap.put(option, storedValue);
 			}
 			clearWorldsCache();
 			execute(new Runnable() {
 				@Override
 				public void run() {
-					getBackingData().setOption(option, value, world);
+					getBackingData().setOption(option, storedValue, world);
 				}
 			});
 		}

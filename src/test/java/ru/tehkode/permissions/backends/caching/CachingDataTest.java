@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class CachingDataTest {
@@ -100,6 +101,37 @@ public class CachingDataTest {
 
 		executor.runAll();
 		assertEquals(data.getPermissions("world"), permissionWrites.get(permissionWrites.size() - 1));
+	}
+
+	@Test
+	public void emptyOptionValuesAreTreatedAsRemovalsInCacheAndBackingData() {
+		final List<String> persistedValues = new ArrayList<>();
+		final QueuedExecutor executor = new QueuedExecutor();
+		PermissionsUserData backing = (PermissionsUserData) Proxy.newProxyInstance(
+				PermissionsUserData.class.getClassLoader(),
+				new Class<?>[] {PermissionsUserData.class},
+				new InvocationHandler() {
+					@Override
+				public Object invoke(Object proxy, Method method, Object[] args) {
+					if ("getPermissionsMap".equals(method.getName())
+							|| "getParentsMap".equals(method.getName())) return Collections.emptyMap();
+					if ("getOptionsMap".equals(method.getName())) {
+						return Collections.singletonMap(null, Collections.singletonMap("prefix", ""));
+					}
+					if ("setOption".equals(method.getName())) {
+						persistedValues.add((String) args[1]);
+						return null;
+					}
+					throw new UnsupportedOperationException(method.getName());
+				}
+				});
+		CachingUserData data = new CachingUserData(backing, executor, new Object());
+
+		assertNull(data.getOption("prefix", null));
+		data.setOption("prefix", "", null);
+		assertNull(data.getOption("prefix", null));
+		executor.runNext();
+		assertEquals(Collections.singletonList(null), persistedValues);
 	}
 
 	@Test

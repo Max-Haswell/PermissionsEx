@@ -193,7 +193,7 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 
 	@Override
 	public void setOption(String option, String value, String worldName) {
-		this.node.set(formatPath(worldName, "options", option), value);
+		this.node.set(formatPath(worldName, "options", option), value == null || value.isEmpty() ? null : value);
 		save();
 	}
 

@@ -11,6 +11,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class MemoryBackendTest {
@@ -24,6 +25,8 @@ public class MemoryBackendTest {
 			backend.reload();
 
 			assertEquals("[A]", group.getOption("prefix", null));
+			group.setOption("prefix", "", null);
+			assertNull(group.getOption("prefix", null));
 			assertFalse(group.isVirtual());
 			assertTrue(backend.hasGroup("admins"));
 			assertEquals(Arrays.asList("Admins"), new ArrayList<>(backend.getGroupNames()));

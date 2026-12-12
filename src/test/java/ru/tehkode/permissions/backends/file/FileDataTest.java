@@ -44,6 +44,9 @@ public class FileDataTest {
 			assertFalse(data.isVirtual());
 			assertEquals("new", config.getString("groups/staff/options/prefix"));
 			assertTrue(config.getStringList("groups/staff/permissions").isEmpty());
+
+			data.setOption("prefix", "", null);
+			assertNull(config.getString("groups/staff/options/prefix"));
 		} finally {
 			file.delete();
 			new File(file.getPath() + ".tmp").delete();
