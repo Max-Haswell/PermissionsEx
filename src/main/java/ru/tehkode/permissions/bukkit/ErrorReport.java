@@ -274,7 +274,7 @@ public class ErrorReport {
 		boolean successfulLoad = false;
 		final File mainConfigFile = pexPlugin != null ? new File(pexPlugin.getDataFolder(), "config.yml") : null;
 		String configuration;
-		String permissionsDb = "Permissions configuration could not be read. Does it exist?";
+		String permissionsDb = null;
 		String activeBackend = "unknown";
 
 		if (mainConfigFile == null) {
