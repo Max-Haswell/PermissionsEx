@@ -225,7 +225,8 @@ public abstract class PermissionsCommand implements CommandListener {
 			if (player != null) {
 				worldName = player.getWorld().getName();
 			} else {
-				worldName = Bukkit.getServer().getWorlds().get(0).getName();
+				List<World> worlds = Bukkit.getServer().getWorlds();
+				worldName = worlds.isEmpty() ? null : worlds.get(0).getName();
 			}
 		}
 

@@ -31,6 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.permissions.Permission;
 import ru.tehkode.permissions.events.PermissionEntityEvent;
 import ru.tehkode.permissions.api.PermissionContext;
@@ -197,7 +198,11 @@ public abstract class PermissionEntity {
 	 * @return true if entity has this permission otherwise false
 	 */
 	public boolean has(String permission) {
-		return this.has(permission, Bukkit.getServer().getWorlds().get(0).getName());
+		return this.has(permission, firstWorldNameOrNull(Bukkit.getServer().getWorlds()));
+	}
+
+	static String firstWorldNameOrNull(List<World> worlds) {
+		return worlds == null || worlds.isEmpty() ? null : worlds.get(0).getName();
 	}
 
 	/**
