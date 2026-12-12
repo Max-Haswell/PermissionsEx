@@ -589,7 +589,9 @@ public class SQLBackend extends PermissionBackend {
 			return;
 		}
 
-		final List<String> safeParentWorlds = Collections.unmodifiableList(new ArrayList<>(parentWorlds));
+		final List<String> safeParentWorlds = parentWorlds == null || parentWorlds.isEmpty()
+				? Collections.<String>emptyList()
+				: Collections.unmodifiableList(new ArrayList<>(parentWorlds));
 		try (SQLConnection conn = getSQL()) {
 			conn.beginTransaction();
 			try {

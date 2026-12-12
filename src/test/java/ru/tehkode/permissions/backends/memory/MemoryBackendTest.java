@@ -64,6 +64,24 @@ public class MemoryBackendTest {
 	}
 
 	@Test
+	public void nullOrEmptyWorldInheritanceClearsTheStoredParents() throws Exception {
+		MemoryBackend backend = new MemoryBackend(null, null);
+		try {
+			backend.setWorldInheritance("world", Arrays.asList("parent"));
+			backend.setWorldInheritance("world", null);
+			assertEquals(Collections.<String>emptyList(), backend.getWorldInheritance("world"));
+			assertFalse(backend.getAllWorldInheritance().containsKey("world"));
+
+			backend.setWorldInheritance("world", Arrays.asList("parent"));
+			backend.setWorldInheritance("world", Collections.<String>emptyList());
+			assertEquals(Collections.<String>emptyList(), backend.getWorldInheritance("world"));
+			assertFalse(backend.getAllWorldInheritance().containsKey("world"));
+		} finally {
+			backend.close();
+		}
+	}
+
+	@Test
 	public void backendImportReplacesDestinationWorldInheritance() throws Exception {
 		MemoryBackend source = new MemoryBackend(null, null);
 		MemoryBackend destination = new MemoryBackend(null, null);

@@ -179,6 +179,10 @@ public class MemoryBackend extends PermissionBackend {
 	@Override
 	public void setWorldInheritance(String world, List<String> inheritance) {
 		if (world == null || world.isEmpty()) return;
+		if (inheritance == null || inheritance.isEmpty()) {
+			worldInheritance.remove(world);
+			return;
+		}
 		worldInheritance.put(world, Collections.unmodifiableList(new ArrayList<>(inheritance)));
 	}
 

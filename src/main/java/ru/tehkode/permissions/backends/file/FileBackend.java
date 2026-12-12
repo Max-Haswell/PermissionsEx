@@ -178,14 +178,16 @@ public class FileBackend extends PermissionBackend {
 		if (world == null || world.isEmpty()) {
 			return;
 		}
-		final List<String> parentWorlds = Collections.unmodifiableList(new ArrayList<>(rawParentWorlds));
+		final List<String> parentWorlds = rawParentWorlds == null || rawParentWorlds.isEmpty()
+				? Collections.<String>emptyList()
+				: Collections.unmodifiableList(new ArrayList<>(rawParentWorlds));
 		worldInheritanceCache.put(world, parentWorlds);
 
 		getExecutor().execute(new Runnable() {
 			@Override
 			public void run() {
 				synchronized (lock) {
-					permissions.set(buildPath("worlds", world, "inheritance"), parentWorlds);
+					permissions.set(buildPath("worlds", world, "inheritance"), parentWorlds.isEmpty() ? null : parentWorlds);
 					save();
 				}
 			}
