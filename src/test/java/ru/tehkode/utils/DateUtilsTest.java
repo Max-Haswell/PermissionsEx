@@ -51,6 +51,22 @@ public class DateUtilsTest {
         Assert.assertEquals(172800, DateUtils.parseInterval("2 days"));
     }
 
+    @Test
+    public void testParseIntervalSumsFractionalPartsBeforeRounding() {
+        Assert.assertEquals(1, DateUtils.parseInterval("0.4s 0.4s 0.4s"));
+        Assert.assertEquals(1, DateUtils.parseInterval("0.5s 0.5s"));
+    }
+
+    @Test
+    public void testParseIntervalRoundsBeforeCheckingMaximumValue() {
+        Assert.assertEquals(Integer.MAX_VALUE, DateUtils.parseInterval("2147483647s 0.4s"));
+    }
+
+    @Test(expected = NumberFormatException.class)
+    public void testParseIntervalRejectsRoundedOverflow() {
+        DateUtils.parseInterval("2147483647s 0.5s");
+    }
+
     @Test(expected = NumberFormatException.class)
     public void testParseIntervalRejectsUnparsedTrailingText() {
         DateUtils.parseInterval("1hgarbage");

@@ -24,7 +24,7 @@ public class DateUtils {
 		}
 
 		Matcher match = INTERVAL_PATTERN.matcher(input);
-		long interval = 0;
+		BigDecimal interval = BigDecimal.ZERO;
 		int consumed = 0;
 		boolean found = false;
 		while (match.find()) {
@@ -33,24 +33,18 @@ public class DateUtils {
 			}
 			found = true;
 			BigDecimal amount = new BigDecimal(match.group(1));
-			BigDecimal seconds = amount.multiply(BigDecimal.valueOf(getSecondsIn(match.group(2))))
-					.setScale(0, RoundingMode.HALF_UP);
-			long secondsForPart;
-			try {
-				secondsForPart = seconds.longValueExact();
-			} catch (ArithmeticException e) {
-				throw new NumberFormatException("Interval is too large: " + arg);
-			}
-			if (secondsForPart > Integer.MAX_VALUE - interval) {
-				throw new NumberFormatException("Interval is too large: " + arg);
-			}
-			interval += secondsForPart;
+			BigDecimal seconds = amount.multiply(BigDecimal.valueOf(getSecondsIn(match.group(2))));
+			interval = interval.add(seconds);
 			consumed = match.end();
 		}
 		if (!found || !input.substring(consumed).trim().isEmpty()) {
 			throw new NumberFormatException("Invalid interval: " + arg);
 		}
-		return (int) interval;
+		BigDecimal roundedInterval = interval.setScale(0, RoundingMode.HALF_UP);
+		if (roundedInterval.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+			throw new NumberFormatException("Interval is too large: " + arg);
+		}
+		return roundedInterval.intValueExact();
 	}
 
 	public static int getSecondsIn(String type) {
