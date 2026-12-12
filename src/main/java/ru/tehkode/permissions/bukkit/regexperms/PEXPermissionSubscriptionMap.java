@@ -84,7 +84,7 @@ public class PEXPermissionSubscriptionMap extends HashMap<String, Map<Permissibl
 
 	@Override
 	public Map<Permissible, Boolean> get(Object key) {
-		if (key == null) {
+		if (!(key instanceof String)) {
 			return null;
 		}
 

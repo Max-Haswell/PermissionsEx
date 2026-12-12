@@ -6,6 +6,7 @@ import org.junit.Test;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 public class PEXPermissionSubscriptionMapTest {
@@ -23,5 +24,14 @@ public class PEXPermissionSubscriptionMapTest {
 
 		assertSame(wrappedSubscriptions, restored.get("wrapped.permission"));
 		assertSame(untouchedSubscriptions, restored.get("untouched.permission"));
+	}
+
+	@Test
+	public void returnsNullForNullAndNonStringKeys() {
+		Map<String, Map<Permissible, Boolean>> backing = new HashMap<>();
+		PEXPermissionSubscriptionMap subscriptions = new PEXPermissionSubscriptionMap(null, null, backing);
+
+		assertNull(subscriptions.get(null));
+		assertNull(subscriptions.get(new Object()));
 	}
 }
