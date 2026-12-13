@@ -30,6 +30,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import ru.tehkode.permissions.PermissionManager;
 import ru.tehkode.permissions.bukkit.PermissionsEx;
+import ru.tehkode.permissions.bukkit.commands.PermissionsCommand;
 import ru.tehkode.permissions.commands.exceptions.AutoCompleteChoicesException;
 import ru.tehkode.utils.StringUtils;
 
@@ -255,7 +256,12 @@ public class CommandsManager {
 			if (permission.contains("<")) {
 				for (Entry<String, String> entry : this.getParams().entrySet()) {
 					if (entry.getValue() != null) {
-						permission = permission.replace("<" + entry.getKey() + ">", entry.getValue().toLowerCase(Locale.ROOT));
+						String value = entry.getValue();
+						if (object instanceof PermissionsCommand
+								&& permission.contains("<" + entry.getKey() + ">")) {
+							value = ((PermissionsCommand) object).canonicalizePermissionArgument(entry.getKey(), value);
+						}
+						permission = permission.replace("<" + entry.getKey() + ">", value.toLowerCase(Locale.ROOT));
 					}
 				}
 			}

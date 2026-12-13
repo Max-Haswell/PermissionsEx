@@ -20,6 +20,7 @@ package ru.tehkode.permissions.bukkit.commands;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -186,6 +187,43 @@ public abstract class PermissionsCommand implements CommandListener {
 
 		// Nothing found
 		return groupName;
+	}
+
+	/**
+	 * Resolve command targets before substituting them into target-scoped permission
+	 * nodes. Authorization must be checked against the entity that the handler will
+	 * actually modify, not an autocomplete prefix supplied by the caller.
+	 */
+	public String canonicalizePermissionArgument(String argument, String value) {
+		if (value == null) return null;
+		if ("group".equals(argument)) {
+			return canonicalizeGroupPermissionArgument(value,
+					PermissionsEx.getPermissionManager().getGroupNames());
+		}
+		if ("user".equals(argument)) {
+			try {
+				return autoCompletePlayerName(value, argument);
+			} catch (AutoCompleteChoicesException ambiguous) {
+				// The command handler will show the same choices if the raw token passes
+				// its permission check. It performs no mutation on this path.
+				return value;
+			}
+		}
+		return value;
+	}
+
+	static String canonicalizeGroupPermissionArgument(String groupName, Collection<String> knownGroups) {
+		if (groupName == null) return null;
+		if (groupName.startsWith("#")) return groupName.substring(1);
+
+		List<String> prefixes = new LinkedList<>();
+		for (String group : knownGroups) {
+			if (group.equalsIgnoreCase(groupName)) return group;
+			if (group.toLowerCase(Locale.ROOT).startsWith(groupName.toLowerCase(Locale.ROOT))) {
+				prefixes.add(group);
+			}
+		}
+		return prefixes.size() == 1 ? prefixes.get(0) : groupName;
 	}
 
 	protected String autoCompleteWorldName(String worldName) {

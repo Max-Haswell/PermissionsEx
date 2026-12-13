@@ -546,12 +546,18 @@ public class UserCommands extends PermissionsCommand {
 			groups = new ArrayList<>(groupsNames.size());
 
 			for (String addName : groupsNames) {
-				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + addName.toLowerCase(Locale.ROOT))) {
-					sender.sendMessage(ChatColor.RED + "Don't have enough permission for group " + addName);
+				String resolvedName = this.autoCompleteGroupName(addName);
+				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + resolvedName.toLowerCase(Locale.ROOT))) {
+					sender.sendMessage(ChatColor.RED + "Don't have enough permission for group " + resolvedName);
 					return;
 				}
 
-				groups.add(manager.getGroup(this.autoCompleteGroupName(addName)));
+				PermissionGroup group = manager.getGroup(resolvedName);
+				if (group == null) {
+					sender.sendMessage(ChatColor.RED + "Group \"" + resolvedName + "\" doesn't exist.");
+					return;
+				}
+				groups.add(group);
 			}
 
 		} else {
