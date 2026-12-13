@@ -73,7 +73,7 @@ public class CommandsManager {
 		}
 
 		CommandBinding selectedBinding = null;
-		int argumentsLength = 0;
+		int selectedSpecificity = -1;
 		String arguments = StringUtils.implode(args, " ");
 
 		for (Entry<CommandSyntax, CommandBinding> entry : callMap.entrySet()) {
@@ -81,14 +81,14 @@ public class CommandsManager {
 			if (!syntax.isMatch(arguments)) {
 				continue;
 			}
-			if (selectedBinding != null && syntax.getRegexp().length() < argumentsLength) { // match, but there already more fitted variant
+			if (selectedBinding != null && syntax.getSpecificity() < selectedSpecificity) {
 				continue;
 			}
 
 			CommandBinding binding = entry.getValue();
 			binding.setParams(syntax.getMatchedArguments(arguments));
 			selectedBinding = binding;
-			argumentsLength = syntax.getRegexp().length();
+			selectedSpecificity = syntax.getSpecificity();
 		}
 
 		if (selectedBinding == null) { // there is fitting handler
@@ -143,12 +143,18 @@ public class CommandsManager {
 
 		protected String originalSyntax;
 		protected String regexp;
+		private final int specificity;
 		protected List<String> arguments = new LinkedList<>();
 
 		public CommandSyntax(String syntax) {
 			this.originalSyntax = syntax;
-
 			this.regexp = this.prepareSyntaxRegexp(syntax);
+			this.specificity = syntax.replaceAll("\\[[^\\]]+\\]|<[^>]+>", "")
+					.replaceAll("\\s+", "").length();
+		}
+
+		public int getSpecificity() {
+			return specificity;
 		}
 
 		public String getRegexp() {

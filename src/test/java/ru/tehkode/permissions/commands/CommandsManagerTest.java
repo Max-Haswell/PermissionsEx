@@ -14,6 +14,24 @@ import static org.junit.Assert.assertTrue;
 
 public class CommandsManagerTest {
 	@Test
+	public void literalSyntaxOutranksLongerOptionalArgumentRegex() {
+		final Selection selected = new Selection();
+		CommandsManager manager = new CommandsManager(null);
+		manager.register(new LiteralHandler(selected));
+		manager.register(new OptionalHandler(selected));
+		CommandSender console = (CommandSender) Proxy.newProxyInstance(
+				CommandSender.class.getClassLoader(), new Class<?>[] {CommandSender.class}, new InvocationHandler() {
+					@Override public Object invoke(Object proxy, Method method, Object[] args) {
+						if ("getName".equals(method.getName())) return "Console";
+						return null;
+					}
+				});
+
+		assertTrue(manager.execute(console, new TestCommand(), new String[] {"probe", "value"}));
+		assertEquals("literal", selected.value);
+	}
+
+	@Test
 	public void selectsTheMostSpecificMatchingSyntax() {
 		final Selection selected = new Selection();
 		CommandsManager manager = new CommandsManager(null);
@@ -37,6 +55,28 @@ public class CommandsManagerTest {
 
 	private static final class Selection {
 		private String value;
+	}
+
+	public static class LiteralHandler implements CommandListener {
+		private final Selection selected;
+		LiteralHandler(Selection selected) { this.selected = selected; }
+		@Override public void onRegistered(CommandsManager manager) { }
+
+		@Command(name = "pex", syntax = "probe value", description = "literal")
+		public void literal(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
+			selected.value = "literal";
+		}
+	}
+
+	public static class OptionalHandler implements CommandListener {
+		private final Selection selected;
+		OptionalHandler(Selection selected) { this.selected = selected; }
+		@Override public void onRegistered(CommandsManager manager) { }
+
+		@Command(name = "pex", syntax = "probe [<optional>]", description = "optional")
+		public void optional(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
+			selected.value = "optional";
+		}
 	}
 
 	public static class SpecificHandler implements CommandListener {
