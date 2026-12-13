@@ -22,9 +22,11 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
@@ -42,6 +44,8 @@ public abstract class PermissionBackend {
 	 * Executor currently being used to execute backend tasks
 	 */
 	private volatile Executor activeExecutor;
+	private final Object executorModeLock = new Object();
+	private volatile Thread asyncExecutorThread;
 	/**
 	 * Executor that consistently maintains a reference to the executor actively being used
 	 */
@@ -53,7 +57,14 @@ public abstract class PermissionBackend {
 	protected PermissionBackend(PermissionManager manager, ConfigurationSection backendConfig) throws PermissionBackendException {
 		this.manager = manager;
 		this.backendConfig = backendConfig;
-		this.asyncExecutor = Executors.newSingleThreadExecutor();
+		this.asyncExecutor = Executors.newSingleThreadExecutor(new ThreadFactory() {
+			@Override
+			public Thread newThread(Runnable runnable) {
+				Thread thread = new Thread(runnable, "PermissionsEx-backend");
+				asyncExecutorThread = thread;
+				return thread;
+			}
+		});
 		this.onThreadExecutor = new Executor() {
 			@Override
 			public void execute(Runnable runnable) {
@@ -65,7 +76,9 @@ public abstract class PermissionBackend {
 		this.activeExecutorPtr = new Executor() {
 			@Override
 			public void execute(Runnable runnable) {
-				PermissionBackend.this.activeExecutor.execute(runnable);
+				synchronized (executorModeLock) {
+					PermissionBackend.this.activeExecutor.execute(runnable);
+				}
 			}
 		};
 	}
@@ -267,11 +280,37 @@ public abstract class PermissionBackend {
 	}
 
 	public void setPersistent(boolean persistent) {
-		if (persistent) {
-			this.activeExecutor = asyncExecutor;
-		} else {
-			this.activeExecutor = onThreadExecutor;
+		synchronized (executorModeLock) {
+			if (persistent) {
+				this.activeExecutor = asyncExecutor;
+			} else {
+				awaitAsyncTasks();
+				this.activeExecutor = onThreadExecutor;
+			}
 		}
+	}
+
+	private void awaitAsyncTasks() {
+		if (Thread.currentThread() == asyncExecutorThread) {
+			throw new IllegalStateException("Cannot switch persistence mode from the backend executor thread");
+		}
+		final CountDownLatch drained = new CountDownLatch(1);
+		asyncExecutor.execute(new Runnable() {
+			@Override
+			public void run() {
+				drained.countDown();
+			}
+		});
+		boolean interrupted = false;
+		while (true) {
+			try {
+				drained.await();
+				break;
+			} catch (InterruptedException e) {
+				interrupted = true;
+			}
+		}
+		if (interrupted) Thread.currentThread().interrupt();
 	}
 
 	/**
