@@ -156,11 +156,16 @@ public class CommandsManager {
 		}
 
 		public int compareSpecificity(CommandSyntax other) {
-			int comparison = Integer.compare(literalSpecificity, other.literalSpecificity);
+			int comparison = compareCounts(literalSpecificity, other.literalSpecificity);
 			if (comparison != 0) return comparison;
-			comparison = Integer.compare(requiredArgumentCount, other.requiredArgumentCount);
+			comparison = compareCounts(requiredArgumentCount, other.requiredArgumentCount);
 			if (comparison != 0) return comparison;
-			return Integer.compare(other.optionalArgumentCount, optionalArgumentCount);
+			return compareCounts(other.optionalArgumentCount, optionalArgumentCount);
+		}
+
+		private int compareCounts(int left, int right) {
+			if (left < right) return -1;
+			return left == right ? 0 : 1;
 		}
 
 		public String getRegexp() {
