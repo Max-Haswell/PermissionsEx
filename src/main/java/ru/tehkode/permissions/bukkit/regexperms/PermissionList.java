@@ -128,6 +128,13 @@ public class PermissionList extends HashMap<String, Permission> {
 		}
 
 		@Override
+		public void putAll(Map<? extends String, ? extends Boolean> children) {
+			for (Map.Entry<? extends String, ? extends Boolean> child : children.entrySet()) {
+				put(child.getKey(), child.getValue());
+			}
+		}
+
+		@Override
 		public void clear() {
 			removeAllChildren(perm.getName());
 			super.clear();
