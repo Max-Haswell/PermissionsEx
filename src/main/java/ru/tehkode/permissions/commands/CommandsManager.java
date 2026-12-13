@@ -73,7 +73,7 @@ public class CommandsManager {
 		}
 
 		CommandBinding selectedBinding = null;
-		int selectedSpecificity = -1;
+		CommandSyntax selectedSyntax = null;
 		String arguments = StringUtils.implode(args, " ");
 
 		for (Entry<CommandSyntax, CommandBinding> entry : callMap.entrySet()) {
@@ -81,14 +81,14 @@ public class CommandsManager {
 			if (!syntax.isMatch(arguments)) {
 				continue;
 			}
-			if (selectedBinding != null && syntax.getSpecificity() < selectedSpecificity) {
+			if (selectedSyntax != null && syntax.compareSpecificity(selectedSyntax) < 0) {
 				continue;
 			}
 
 			CommandBinding binding = entry.getValue();
 			binding.setParams(syntax.getMatchedArguments(arguments));
 			selectedBinding = binding;
-			selectedSpecificity = syntax.getSpecificity();
+			selectedSyntax = syntax;
 		}
 
 		if (selectedBinding == null) { // there is fitting handler
@@ -143,18 +143,24 @@ public class CommandsManager {
 
 		protected String originalSyntax;
 		protected String regexp;
-		private final int specificity;
+		private final int literalSpecificity;
+		private int requiredArgumentCount;
+		private int optionalArgumentCount;
 		protected List<String> arguments = new LinkedList<>();
 
 		public CommandSyntax(String syntax) {
 			this.originalSyntax = syntax;
 			this.regexp = this.prepareSyntaxRegexp(syntax);
-			this.specificity = syntax.replaceAll("\\[[^\\]]+\\]|<[^>]+>", "")
+			this.literalSpecificity = syntax.replaceAll("\\[[^\\]]+\\]|<[^>]+>", "")
 					.replaceAll("\\s+", "").length();
 		}
 
-		public int getSpecificity() {
-			return specificity;
+		public int compareSpecificity(CommandSyntax other) {
+			int comparison = Integer.compare(literalSpecificity, other.literalSpecificity);
+			if (comparison != 0) return comparison;
+			comparison = Integer.compare(requiredArgumentCount, other.requiredArgumentCount);
+			if (comparison != 0) return comparison;
+			return Integer.compare(other.optionalArgumentCount, optionalArgumentCount);
 		}
 
 		public String getRegexp() {
@@ -170,8 +176,10 @@ public class CommandsManager {
 			int index = 0;
 			while (argMatcher.find()) {
 				if (argMatcher.group(2).equals("[")) {
+					optionalArgumentCount++;
 					expression = expression.replace(argMatcher.group(0), "(?:(?:[\\s]+)(\"[^\"]+\"|[^\\s]+))?");
 				} else {
+					requiredArgumentCount++;
 					expression = expression.replace(argMatcher.group(1), "(\"[^\"]+\"|[\\S]+)");
 				}
 

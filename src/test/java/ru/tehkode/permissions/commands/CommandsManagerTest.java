@@ -14,6 +14,24 @@ import static org.junit.Assert.assertTrue;
 
 public class CommandsManagerTest {
 	@Test
+	public void requiredArgumentSyntaxOutranksOptionalFallback() {
+		final Selection selected = new Selection();
+		CommandsManager manager = new CommandsManager(null);
+		manager.register(new RequiredHandler(selected));
+		manager.register(new OptionalHandler(selected));
+		CommandSender console = (CommandSender) Proxy.newProxyInstance(
+				CommandSender.class.getClassLoader(), new Class<?>[] {CommandSender.class}, new InvocationHandler() {
+					@Override public Object invoke(Object proxy, Method method, Object[] args) {
+						if ("getName".equals(method.getName())) return "Console";
+						return null;
+					}
+				});
+
+		assertTrue(manager.execute(console, new TestCommand(), new String[] {"probe", "value"}));
+		assertEquals("required", selected.value);
+	}
+
+	@Test
 	public void literalSyntaxOutranksLongerOptionalArgumentRegex() {
 		final Selection selected = new Selection();
 		CommandsManager manager = new CommandsManager(null);
@@ -65,6 +83,17 @@ public class CommandsManagerTest {
 		@Command(name = "pex", syntax = "probe value", description = "literal")
 		public void literal(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
 			selected.value = "literal";
+		}
+	}
+
+	public static class RequiredHandler implements CommandListener {
+		private final Selection selected;
+		RequiredHandler(Selection selected) { this.selected = selected; }
+		@Override public void onRegistered(CommandsManager manager) { }
+
+		@Command(name = "pex", syntax = "probe <value>", description = "required")
+		public void required(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
+			selected.value = "required";
 		}
 	}
 
