@@ -511,6 +511,11 @@ public class UserCommands extends PermissionsCommand {
 			sender.sendMessage(ChatColor.RED + "User \"" + userName + "\" doesn't exist.");
 			return;
 		}
+		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
+		if (group == null || group.isVirtual()) {
+			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
+			return;
+		}
 
 		if (args.containsKey("lifetime")) {
 			try {
@@ -553,7 +558,7 @@ public class UserCommands extends PermissionsCommand {
 				}
 
 				PermissionGroup group = manager.getGroup(resolvedName);
-				if (group == null) {
+				if (group == null || group.isVirtual()) {
 					sender.sendMessage(ChatColor.RED + "Group \"" + resolvedName + "\" doesn't exist.");
 					return;
 				}
@@ -564,7 +569,12 @@ public class UserCommands extends PermissionsCommand {
 			groupName = this.autoCompleteGroupName(groupName);
 
 			if (groupName != null) {
-				groups = Collections.singletonList(manager.getGroup(groupName));
+				PermissionGroup group = manager.getGroup(groupName);
+				if (group == null || group.isVirtual()) {
+					sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
+					return;
+				}
+				groups = Collections.singletonList(group);
 
 				if (sender instanceof Player && !manager.has((Player) sender, "permissions.manage.membership." + groupName.toLowerCase(Locale.ROOT))) {
 					sender.sendMessage(ChatColor.RED + "Don't have enough permission for group " + groupName);

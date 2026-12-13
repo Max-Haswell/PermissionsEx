@@ -7,6 +7,7 @@ import ru.tehkode.permissions.backends.memory.MemoryBackend;
 import ru.tehkode.permissions.bukkit.PermissionsExConfig;
 import ru.tehkode.permissions.events.PermissionEvent;
 
+import java.util.Collections;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -14,6 +15,25 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class PermissionGroupDefaultTest {
+	@Test
+	public void missingGroupReferencesDoNotBreakUserHierarchyReads() throws Exception {
+		MemoryConfiguration rawConfig = new MemoryConfiguration();
+		rawConfig.set("permissions.backend", "memory");
+		PermissionBackend.registerBackendAlias("memory", MemoryBackend.class);
+		PermissionManager manager = new PermissionManager(new PermissionsExConfig(rawConfig, null),
+				Logger.getAnonymousLogger(), new TestNativeInterface());
+		try {
+			PermissionUser user = manager.getUser("legacy-user");
+			user.setParentsIdentifier(Collections.singletonList("missing-group"));
+
+			assertTrue(user.getParents().isEmpty());
+			assertTrue(user.getOwnParents().isEmpty());
+			assertTrue(user.getParentIdentifiers().isEmpty());
+		} finally {
+			manager.end();
+		}
+	}
+
 	@Test
 	public void changingDefaultStatusInvalidatesCachedUserMembership() throws Exception {
 		MemoryConfiguration rawConfig = new MemoryConfiguration();

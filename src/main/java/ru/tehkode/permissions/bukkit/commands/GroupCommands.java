@@ -77,7 +77,7 @@ public class GroupCommands extends PermissionsCommand {
 		String groupName = this.autoCompleteGroupName(args.get("group"));
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -102,7 +102,7 @@ public class GroupCommands extends PermissionsCommand {
 		String groupName = this.autoCompleteGroupName(args.get("group"));
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -122,7 +122,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -145,7 +145,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -181,7 +181,12 @@ public class GroupCommands extends PermissionsCommand {
 			List<PermissionGroup> groups = new LinkedList<>();
 
 			for (String parent : parents) {
-				groups.add(plugin.getPermissionsManager().getGroup(parent));
+				PermissionGroup parentGroup = plugin.getPermissionsManager().getGroup(parent);
+				if (parentGroup == null || parentGroup.isVirtual()) {
+					sender.sendMessage(ChatColor.RED + "Parent group \"" + parent + "\" doesn't exist.");
+					return;
+				}
+				groups.add(parentGroup);
 			}
 
 			group.setParents(groups, null);
@@ -201,7 +206,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -233,7 +238,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -262,7 +267,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -273,8 +278,11 @@ public class GroupCommands extends PermissionsCommand {
 
 			for (String parent : parents) {
 				PermissionGroup parentGroup = plugin.getPermissionsManager().getGroup(this.autoCompleteGroupName(parent));
-
-				if (parentGroup != null && !groups.contains(parentGroup)) {
+				if (parentGroup == null || parentGroup.isVirtual()) {
+					sender.sendMessage(ChatColor.RED + "Parent group does not exist: " + parent);
+					return;
+				}
+				if (!groups.contains(parentGroup)) {
 					groups.add(parentGroup);
 				}
 			}
@@ -297,7 +305,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -308,8 +316,11 @@ public class GroupCommands extends PermissionsCommand {
 
 			for (String parent : parents) {
 				PermissionGroup parentGroup = plugin.getPermissionsManager().getGroup(this.autoCompleteGroupName(parent));
-
-				if (parentGroup != null && !groups.contains(parentGroup)) {
+				if (parentGroup == null || parentGroup.isVirtual()) {
+					sender.sendMessage(ChatColor.RED + "Parent group does not exist: " + parent);
+					return;
+				}
+				if (!groups.contains(parentGroup)) {
 					groups.add(parentGroup);
 				}
 			}
@@ -332,7 +343,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -376,7 +387,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -413,7 +424,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -435,7 +446,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -461,7 +472,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -486,7 +497,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -532,7 +543,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -556,7 +567,7 @@ public class GroupCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (group == null || group.isVirtual()) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
 			return;
 		}
@@ -603,6 +614,11 @@ public class GroupCommands extends PermissionsCommand {
 	public void groupUsersAdd(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
 		String groupName = this.autoCompleteGroupName(args.get("group"));
 		String worldName = this.autoCompleteWorldName(args.get("world"));
+		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
+		if (group == null || group.isVirtual()) {
+			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" doesn't exist.");
+			return;
+		}
 
 		List<String> users = splitCommaSeparated(args.get("user"));
 

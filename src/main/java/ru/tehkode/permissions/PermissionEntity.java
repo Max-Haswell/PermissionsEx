@@ -993,7 +993,8 @@ public abstract class PermissionEntity {
 	public List<PermissionGroup> getOwnParents(String world) {
 		List<PermissionGroup> ret = new ArrayList<>();
 		for (String group : getOwnParentIdentifiers(world)) {
-			ret.add(manager.getGroup(group));
+			PermissionGroup parent = manager.getGroup(group);
+			if (parent != null && !parent.isVirtual()) ret.add(parent);
 		}
 		Collections.sort(ret);
 		return Collections.unmodifiableList(ret);
@@ -1031,7 +1032,7 @@ public abstract class PermissionEntity {
 					}
 
 					PermissionGroup group = manager.getGroup(groupName);
-					if (!ret.contains(group)) {
+					if (group != null && !group.isVirtual() && !ret.contains(group)) {
 						ret.add(group);
 					}
 				}
@@ -1078,7 +1079,7 @@ public abstract class PermissionEntity {
 			}
 
 			PermissionGroup group = this.manager.getGroup(groupName);
-			if (!groups.contains(group)) {
+			if (group != null && !group.isVirtual() && !groups.contains(group)) {
 				groups.add(group);
 			}
 		}
