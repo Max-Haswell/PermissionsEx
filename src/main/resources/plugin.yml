@@ -1,6 +1,8 @@
 name: PermissionsEx
 main: ru.tehkode.permissions.bukkit.PermissionsEx
-softdepend: ["NetEvents"]
+# Load iConomy first so its declared permission nodes exist before PEX
+# initializes its SuperPerms integration. iConomy remains optional.
+softdepend: ["NetEvents", "iConomy"]
 version: "${project.version}"
 author: [t3hk0d3, zml]
 website: http://dev.bukkit.org/server-mods/permissionsex
