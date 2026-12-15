@@ -18,7 +18,9 @@ public class SQLQueryCache {
 
 	public SQLQueryCache(InputStream is, SQLQueryCache parent) throws IOException {
 		this.queries = new Properties();
-		this.queries.load(is);
+		try (InputStream input = is) {
+			this.queries.load(input);
+		}
 		this.parent = parent;
 	}
 
