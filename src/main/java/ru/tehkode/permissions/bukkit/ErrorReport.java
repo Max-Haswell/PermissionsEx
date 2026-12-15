@@ -146,6 +146,10 @@ public class ErrorReport {
 		return JSONValue.toJSONString(createGistRequest(text));
 	}
 
+	static String redactConfigurationPasswords(String configuration) {
+		return configuration.replaceAll("(?im)^([\\t ]*[\\\"']?password[\\\"']?[\\t ]*:[\\t ]*).*$", "$1XXXXXXXXXX");
+	}
+
 	public static String gistText(String text) {
 		OutputStreamWriter requestWriter = null;
 		Reader responseReader = null;
@@ -337,7 +341,7 @@ public class ErrorReport {
 		} else {
 			configuration = "PEX configuration does not exist!";
 		}
-		configuration = configuration.replaceAll("password: (.*)", "password: XXXXXXXXXX"); // Attempt to remove any passwords from the file (SQL)
+		configuration = redactConfigurationPasswords(configuration);
 		builder.addHeading("PEX configuration")
 				.addCode(configuration, "yaml");
 

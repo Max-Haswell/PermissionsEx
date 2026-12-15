@@ -26,6 +26,17 @@ public class ErrorReportTest {
 	}
 
 	@Test
+	public void configurationPasswordRedactionHandlesQuotedYamlKeysAndFlexibleSpacing() {
+		String configuration = "permissions:\n  backends:\n    sql:\n      \"password\":  very-secret  # inline comment\n      user: readonly";
+
+		String redacted = ErrorReport.redactConfigurationPasswords(configuration);
+
+		assertTrue(redacted.contains("\"password\":  XXXXXXXXXX"));
+		assertTrue(!redacted.contains("very-secret"));
+		assertTrue(redacted.contains("user: readonly"));
+	}
+
+	@Test
 	public void gistRequestUsesBooleanPrivacyFlagAndIncludesReportContent() {
 		Map<String, Object> request = ErrorReport.createGistRequest("diagnostic details");
 		assertEquals(Boolean.FALSE, request.get("public"));
