@@ -28,6 +28,15 @@ public class PermissionEntityTest {
 	}
 
 	@Test
+	public void permanentPermissionRemovalIgnoresCaseAndRemovesDuplicates() {
+		java.util.List<String> permissions = new ArrayList<>(Arrays.asList(
+				"Example.Permission", "other.permission", "example.permission"));
+		assertTrue(PermissionEntity.removePermissionExpressions(permissions, "EXAMPLE.PERMISSION"));
+		assertEquals(Collections.singletonList("other.permission"), permissions);
+		assertFalse(PermissionEntity.removePermissionExpressions(permissions, "missing.permission"));
+	}
+
+	@Test
 	public void timedPermissionIdentityAndRemovalIgnorePermissionCase() {
 		assertEquals(PermissionEntity.timedPermissionKey("world", "Example.Permission"),
 				PermissionEntity.timedPermissionKey("world", "example.permission"));

@@ -396,9 +396,7 @@ public abstract class PermissionEntity {
 	public void addPermission(String permission, String worldName) {
 		LinkedList<String> permissions = new LinkedList<>(this.getOwnPermissions(worldName));
 
-		if (permissions.contains(permission)) { // remove old permission
-			permissions.remove(permission);
-		}
+		removePermissionExpressions(permissions, permission);
 
 		// add permission on the top of list
 		permissions.addFirst(permission);
@@ -424,7 +422,7 @@ public abstract class PermissionEntity {
 	public void removePermission(String permission, String worldName) {
 		removeTimedPermission(permission, worldName);
 		List<String> permissions = new LinkedList<>(this.getOwnPermissions(worldName));
-		permissions.remove(permission);
+		removePermissionExpressions(permissions, permission);
 		this.setPermissions(permissions, worldName);
 	}
 
@@ -726,9 +724,14 @@ public abstract class PermissionEntity {
 	}
 
 	static boolean removeTimedPermissionName(List<String> permissions, String permission) {
+		return removePermissionExpressions(permissions, permission);
+	}
+
+	static boolean removePermissionExpressions(List<String> permissions, String permission) {
 		boolean removed = false;
 		for (Iterator<String> iterator = permissions.iterator(); iterator.hasNext();) {
-			if (iterator.next().equalsIgnoreCase(permission)) {
+			String candidate = iterator.next();
+			if (candidate == null ? permission == null : candidate.equalsIgnoreCase(permission)) {
 				iterator.remove();
 				removed = true;
 			}
