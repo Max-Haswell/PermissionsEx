@@ -162,7 +162,7 @@ jobs:
               elif "README.md" in paths:
                   groups.append("Обновлена документация PermissionsEx.")
               if any(path.startswith(".github/workflows/") for path in paths):
-                  groups.append("Настроена автоматическая сборка и публикация релизов с русскоязычной таблицей изменений.")
+                  groups.append("Обновлён формат релизов: заголовок оформляется как `PermissionsEx - vX.Y.Z`, а изменения перечисляются отдельными русскоязычными строками.")
               if any(path.endswith("GitHubReleaseChecker.java") for path in paths):
                   groups.append("Добавлена проверка новых релизов GitHub и уведомление администраторов на выбранном языке сервера.")
               if any("PermissionsExConfig.java" in path or path.endswith("PermissionsEx.java") for path in paths):
@@ -181,7 +181,9 @@ jobs:
               if any(path.endswith("FileData.java") for path in paths):
                   groups.append("Исправлена обработка прав, заданных только для отдельного мира, и файлового хранилища.")
               if any(path.endswith("PermissionEntity.java") for path in paths):
-                  groups.append("Устранены дубликаты временных прав, гонки таймеров и небезопасный доступ к спискам временных прав.")
+                  groups.append("Исправлена обработка прав и операций с субъектами PermissionsEx.")
+              if any(path.endswith("PermissiblePEX.java") for path in paths):
+                  groups.append("Исправлено устаревание кэша проверок прав при одновременном пересчёте разрешений.")
               if any(path.endswith("PermissionManager.java") for path in paths):
                   groups.append("При смене backend корректно закрывается предыдущее хранилище.")
               if any(path.endswith("MultiBackendTest.java") for path in paths):
@@ -192,11 +194,11 @@ jobs:
                   groups.append("Удалён устаревший загрузчик с BukkitDev; обновления проверяются через GitHub без автоустановки.")
               if not groups:
                   groups.append("Внесены улучшения и исправления в PermissionsEx.")
-              return " ".join(dict.fromkeys(groups))
+              return list(dict.fromkeys(groups))
 
           changes = [(commit, describe_commit(commit)) for commit in commits]
           if not changes:
-              changes = [(os.environ.get("GITHUB_SHA", ""), "Внесены улучшения и исправления в PermissionsEx.")]
+              changes = [(os.environ.get("GITHUB_SHA", ""), ["Внесены улучшения и исправления в PermissionsEx."])]
 
           with open(output_path, "w", encoding="utf-8") as notes:
               notes.write("### Внесённые изменения\n\n")
@@ -205,11 +207,14 @@ jobs:
                   os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/"),
                   os.environ.get("GITHUB_REPOSITORY", "")
               )
-              for index, (commit, description) in enumerate(changes, 1):
+              index = 0
+              for commit, descriptions in changes:
                   commit_link = "[{}]({}/commit/{})".format(commit[:7], repository_url, commit)
-                  notes.write("| {} | {} | {} |\n".format(
-                      index, description, commit_link
-                  ))
+                  for description in descriptions:
+                      index += 1
+                      notes.write("| {} | {} | {} |\n".format(
+                          index, description, commit_link
+                      ))
           PY
             NOTES_FILE="$RUNNER_TEMP/release-notes.md"
           else
@@ -219,5 +224,5 @@ jobs:
           printf '\n---\n\n### Установка\n\n1. Скачайте `PermissionsEx-v%s.jar`.\n2. Положите файл в папку `plugins/` вашего сервера.\n3. Удалите предыдущую версию PermissionsEx если она имеется.\n' "$RELEASE_VERSION" >> "$NOTES_FILE"
           gh release create "$TAG" "target/PermissionsEx-v${RELEASE_VERSION}.jar" \
             --target "$GITHUB_SHA" \
-            --title "PermissionsEx ${RELEASE_VERSION}" \
+            --title "PermissionsEx - v${RELEASE_VERSION}" \
             --notes-file "$NOTES_FILE"

@@ -75,6 +75,7 @@ public class PermissiblePEX extends PermissibleBase {
 	private Permissible previousPermissible = null;
 	protected final Map<String, PermissionCheckResult> cache = new ConcurrentHashMap<>();
 	private final Object permissionsLock = new Object();
+	private volatile long permissionGeneration;
 
 	@SuppressWarnings("unchecked")
 	public PermissiblePEX(Player player, PermissionsEx plugin) {
@@ -177,6 +178,7 @@ public class PermissiblePEX extends PermissibleBase {
 			synchronized (permissionsLock) {
 				clearPermissions();
 				cache.clear();
+				permissionGeneration++;
 				for (ListIterator<PermissionAttachment> it = this.attachments.listIterator(this.attachments.size()); it.hasPrevious(); ) {
 					PermissionAttachment attach = it.previous();
 					calculateChildPerms(attach.getPermissions(), false, attach);
@@ -217,6 +219,16 @@ public class PermissiblePEX extends PermissibleBase {
 		}
 	}
 
+	static PermissionCheckResult cachedResultForGeneration(Map<String, PermissionCheckResult> cache,
+			String permission, long resultGeneration, long currentGeneration) {
+		return resultGeneration == currentGeneration ? cache.get(permission) : null;
+	}
+
+	static void cacheResultForGeneration(Map<String, PermissionCheckResult> cache, String permission,
+			PermissionCheckResult result, long resultGeneration, long currentGeneration) {
+		if (resultGeneration == currentGeneration) cache.put(permission, result);
+	}
+
 	private PermissionCheckResult checkSingle(String expression, String permission, boolean value) {
 		if (plugin.getPermissionsManager().getPermissionMatcher().isMatches(expression, permission)) {
 			PermissionCheckResult res = PermissionCheckResult.fromBoolean(value);
@@ -238,7 +250,8 @@ public class PermissiblePEX extends PermissibleBase {
 		try {
 			Validate.notNull(permission, "Permissions being checked must not be null!");
 			permission = permission.toLowerCase(Locale.ROOT);
-			PermissionCheckResult res = cache.get(permission);
+			long generation = permissionGeneration;
+			PermissionCheckResult res = cachedResultForGeneration(cache, permission, generation, permissionGeneration);
 			if (res != null) {
 				if (isDebug()) {
 					plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', regex-matched a value of " + res + " from cache.");
@@ -272,7 +285,9 @@ public class PermissiblePEX extends PermissibleBase {
 						}
 					}
 				}
-				cache.put(permission, res);
+				synchronized (permissionsLock) {
+					cacheResultForGeneration(cache, permission, res, generation, permissionGeneration);
+				}
 				if (res == PermissionCheckResult.UNDEFINED && isDebug()) {
 					plugin.getLogger().info("User " + player.getName() + " checked for permission '" + permission + "', no match found (CACHE MISS)");
 				}
