@@ -607,11 +607,15 @@ public class PermissionUser extends PermissionEntity {
 		}
 	}
 
+	static boolean matcherCacheIsStale(long cachedGeneration, long currentGeneration) {
+		return cachedGeneration != currentGeneration;
+	}
+
 	@Override
 	public String getMatchingExpression(String permission, String world) {
 		synchronized (cacheLock) {
 			long matcherGeneration = manager.getPermissionMatcherGeneration();
-			if (cachedMatcherGeneration != matcherGeneration) {
+			if (matcherCacheIsStale(cachedMatcherGeneration, matcherGeneration)) {
 				cachedAnwsers.clear();
 				cachedMatcherGeneration = matcherGeneration;
 			}

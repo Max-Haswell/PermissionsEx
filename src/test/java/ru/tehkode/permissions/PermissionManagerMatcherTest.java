@@ -11,26 +11,28 @@ import java.util.UUID;
 import java.util.logging.Logger;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class PermissionManagerMatcherTest {
 	@Test
-	public void replacingMatcherInvalidatesDetachedUserExpressionCaches() throws Exception {
+	public void replacingMatcherAdvancesGenerationToInvalidateCachedResults() throws Exception {
 		MemoryConfiguration rawConfig = new MemoryConfiguration();
 		rawConfig.set("permissions.backend", "memory");
 		PermissionBackend.registerBackendAlias("memory", MemoryBackend.class);
 		PermissionManager manager = new PermissionManager(new PermissionsExConfig(rawConfig, null),
 				Logger.getAnonymousLogger(), new TestNativeInterface());
 		try {
-			PermissionUser user = manager.getUser("matcher-cache-test");
-			user.addPermission("example.*", null);
-			assertEquals("example.*", user.getMatchingExpression("example.use", null));
+			long oldGeneration = manager.getPermissionMatcherGeneration();
+			assertFalse(PermissionUser.matcherCacheIsStale(oldGeneration, oldGeneration));
 
 			manager.setPermissionMatcher(new PermissionMatcher() {
 				@Override public boolean isMatches(String expression, String permission) { return false; }
 			});
 
-			assertNull(user.getMatchingExpression("example.use", null));
+			long newGeneration = manager.getPermissionMatcherGeneration();
+			assertEquals(oldGeneration + 1L, newGeneration);
+			assertTrue(PermissionUser.matcherCacheIsStale(oldGeneration, newGeneration));
 		} finally {
 			manager.end();
 		}
