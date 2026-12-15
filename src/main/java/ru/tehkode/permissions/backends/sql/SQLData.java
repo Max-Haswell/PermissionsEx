@@ -266,19 +266,22 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		}
 	}
 
+	static void addWorldName(Set<String> worlds, String world) {
+		if (world != null && !world.isEmpty()) worlds.add(world);
+	}
+
 	@Override
 	public Set<String> getWorlds() {
 		Set<String> worlds = new HashSet<>();
 		try (SQLConnection conn = backend.getSQL()) {
 			ResultSet res = conn.prepAndBind("entity.worlds.permissions", getIdentifier(), type.ordinal()).executeQuery();
 			while (res.next()) {
-				worlds.add(res.getString("world"));
+				addWorldName(worlds, res.getString("world"));
 			}
 			res = conn.prepAndBind("entity.worlds.inheritance", getIdentifier(), type.ordinal()).executeQuery();
 			while (res.next()) {
-				worlds.add(res.getString("world"));
+				addWorldName(worlds, res.getString("world"));
 			}
-			worlds.remove("");
 
 			return Collections.unmodifiableSet(worlds);
 		} catch (SQLException | IOException e) {

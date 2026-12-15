@@ -5,8 +5,10 @@ import org.junit.Test;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -57,6 +59,15 @@ public class SQLBackendTest {
 		SQLQueryCache cache = new SQLQueryCache(sqlite, new SQLQueryCache(defaults, null));
 		assertTrue(cache.getQuery("entity.fetch").contains("COLLATE NOCASE"));
 		assertTrue(cache.getQuery("entity.exists").contains("COLLATE NOCASE"));
+	}
+
+	@Test
+	public void sqlWorldNamesExcludeGlobalAndEmptyScopes() {
+		Set<String> worlds = new HashSet<>();
+		SQLData.addWorldName(worlds, null);
+		SQLData.addWorldName(worlds, "");
+		SQLData.addWorldName(worlds, "world_nether");
+		assertEquals(Collections.singleton("world_nether"), worlds);
 	}
 
 	@Test
