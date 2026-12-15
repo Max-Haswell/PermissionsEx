@@ -71,7 +71,8 @@ public class PermissionManager {
 	protected boolean allowOps = false;
 	protected boolean userAddGroupsLast = false;
 
-	protected PermissionMatcher matcher = new RegExpMatcher();
+	protected volatile PermissionMatcher matcher = new RegExpMatcher();
+	private volatile long permissionMatcherGeneration;
 
 	public PermissionManager(PermissionsExConfig config, Logger logger, NativeInterface nativeI) throws PermissionBackendException {
 		this.config = config;
@@ -901,8 +902,15 @@ public class PermissionManager {
 		return matcher;
 	}
 
-	public void setPermissionMatcher(PermissionMatcher matcher) {
+	long getPermissionMatcherGeneration() {
+		return permissionMatcherGeneration;
+	}
+
+	public synchronized void setPermissionMatcher(PermissionMatcher matcher) {
+		if (matcher == null) throw new IllegalArgumentException("Permission matcher must not be null");
 		this.matcher = matcher;
+		permissionMatcherGeneration++;
+		this.callEvent(PermissionSystemEvent.Action.REINJECT_PERMISSIBLES);
 	}
 
 	public Collection<String> getGroupNames() {

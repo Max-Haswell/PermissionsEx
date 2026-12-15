@@ -42,6 +42,7 @@ public class PermissionUser extends PermissionEntity {
 	protected Map<String, String> cachedSuffix = new HashMap<>();
 	protected Map<String, String> cachedAnwsers = new HashMap<>();
 	protected Map<String, String> cachedOptions = new HashMap<>();
+	private long cachedMatcherGeneration = Long.MIN_VALUE;
 
 	public PermissionUser(String playerName, PermissionsUserData data, PermissionManager manager) {
 		super(playerName, manager);
@@ -609,6 +610,11 @@ public class PermissionUser extends PermissionEntity {
 	@Override
 	public String getMatchingExpression(String permission, String world) {
 		synchronized (cacheLock) {
+			long matcherGeneration = manager.getPermissionMatcherGeneration();
+			if (cachedMatcherGeneration != matcherGeneration) {
+				cachedAnwsers.clear();
+				cachedMatcherGeneration = matcherGeneration;
+			}
 			String cacheId = cacheKey(world, permission);
 			if (!this.cachedAnwsers.containsKey(cacheId)) {
 				String result = super.getMatchingExpression(permission, world);
