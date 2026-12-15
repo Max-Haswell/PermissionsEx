@@ -106,6 +106,9 @@ public abstract class PermissibleInjector {
 
 		@Override
 		public boolean isApplicable(Player player) {
+			if (clazzName == null || player == null) {
+				return false;
+			}
 			try {
 				return Class.forName(clazzName).isInstance(player);
 			} catch (ClassNotFoundException e) {

@@ -10,12 +10,26 @@ import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class SQLBackendTest {
+	@Test
+	public void contextualPermissionRenameBindsAllThreeQueryParametersInOrder() {
+		assertArrayEquals(new Object[] { "new-name", "old-name", 1 },
+				SQLData.contextualPermissionsRenameArguments("new-name", "old-name", 1));
+	}
+
+	@Test
+	public void writingNonEmptyDataPersistsVirtualEntitiesBeforeRelatedRows() {
+		assertTrue(SQLData.shouldPersistVirtualEntity(true, true));
+		assertFalse(SQLData.shouldPersistVirtualEntity(false, true));
+		assertFalse(SQLData.shouldPersistVirtualEntity(true, false));
+	}
+
 	@Test
 	public void nullablePermissionAndParentListsNormalizeToEmptyLists() {
 		assertEquals(Collections.<String>emptyList(), SQLData.<String>emptyIfNull(null));
@@ -35,6 +49,12 @@ public class SQLBackendTest {
 		SQLQueryCache cache = new SQLQueryCache(sqlite, new SQLQueryCache(defaults, null));
 		assertTrue(cache.getQuery("entity.fetch").contains("COLLATE NOCASE"));
 		assertTrue(cache.getQuery("entity.exists").contains("COLLATE NOCASE"));
+	}
+
+	@Test
+	public void sqlBackupEscapesSpecialCharactersInStringValues() {
+		String value = "O'Reilly\\path\nline" + (char) 0 + (char) 0x1a;
+		assertEquals("'O\\'Reilly\\\\path\\nline\\0\\Z'", SQLBackend.quoteSqlString(value));
 	}
 
 	@Test

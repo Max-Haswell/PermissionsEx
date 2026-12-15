@@ -688,6 +688,24 @@ public class SQLBackend extends PermissionBackend {
 		}
 	}
 
+	static String quoteSqlString(String value) {
+		StringBuilder escaped = new StringBuilder(value.length() + 2);
+		escaped.append('\'');
+		for (int i = 0; i < value.length(); i++) {
+			switch (value.charAt(i)) {
+				case '\0': escaped.append("\\0"); break;
+				case '\n': escaped.append("\\n"); break;
+				case '\r': escaped.append("\\r"); break;
+				case '\\': escaped.append("\\\\"); break;
+				case '\'': escaped.append("\\'"); break;
+				case 0x1a: escaped.append("\\Z"); break;
+				default: escaped.append(value.charAt(i));
+			}
+		}
+		escaped.append('\'');
+		return escaped.toString();
+	}
+
 	private void writeTable(String table, SQLConnection conn, Writer writer) throws IOException, SQLException {
 		ResultSet res = conn.prep("SHOW CREATE TABLE `{" + table + "}`").executeQuery();
 		if (!res.next()) {
@@ -714,7 +732,7 @@ public class SQLBackend extends PermissionBackend {
 					value = "null";
 				} else {
 					if (String.class.equals(columnClazz)) {
-						value = "'" + value + "'";
+						value = quoteSqlString(value);
 					}
 				}
 				writer.write(value);

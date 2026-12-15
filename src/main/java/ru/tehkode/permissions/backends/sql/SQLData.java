@@ -84,6 +84,10 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		return identifier;
 	}
 
+	static Object[] contextualPermissionsRenameArguments(String newIdentifier, String oldIdentifier, int type) {
+		return new Object[] { newIdentifier, oldIdentifier, type };
+	}
+
 	@Override
 	public boolean setIdentifier(String identifier) {
 		try (SQLConnection conn = backend.getSQL()) {
@@ -106,7 +110,8 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 					conn.prepAndBind("entity.rename.inheritance.parent", identifier, this.identifier,
 							Type.GROUP.ordinal(), Type.USER.ordinal()).execute();
 				}
-				conn.prepAndBind("entity.rename.contextual_permissions", identifier, this.type.ordinal()).execute();
+				conn.prepAndBind("entity.rename.contextual_permissions",
+						contextualPermissionsRenameArguments(identifier, this.identifier, this.type.ordinal())).execute();
 				conn.commit();
 			} catch (SQLException failure) {
 				try {
@@ -146,6 +151,9 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		if (worldName == null) {
 			worldName = "";
 		}
+		if (shouldPersistVirtualEntity(!permissions.isEmpty(), this.isVirtual())) {
+			this.save();
+		}
 
 		try (SQLConnection conn = backend.getSQL()) {
 			conn.beginTransaction();
@@ -173,9 +181,6 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 			throw new RuntimeException(e);
 		}
 
-		if (permissions.size() > 0 && this.isVirtual()) {
-			this.save();
-		}
 	}
 
 	@Override
@@ -294,10 +299,18 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 		return null;
 	}
 
+	static boolean shouldPersistVirtualEntity(boolean hasValue, boolean isVirtual) {
+		return isVirtual && hasValue;
+	}
+
 	@Override
 	public void setOption(String option, String value, String worldName) {
 		if (option == null || option.isEmpty()) {
 			return;
+		}
+
+		if (shouldPersistVirtualEntity(value != null && !value.isEmpty(), isVirtual())) {
+			save();
 		}
 
 		if (worldName == null) {

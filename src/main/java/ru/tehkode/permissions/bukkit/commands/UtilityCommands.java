@@ -273,10 +273,11 @@ public class UtilityCommands extends PermissionsCommand {
 			permission = "permissions.dump",
 			description = "Import data from <backend> as specified in the configuration")
 	public void dumpData(PermissionsEx plugin, CommandSender sender, Map<String, String> args) {
+		PermissionBackend importBackend = null;
 		try {
 			PermissionManager mgr = plugin.getPermissionsManager();
-			PermissionBackend backend = mgr.createBackend(args.get("backend"));
-			mgr.getBackend().loadFrom(backend);
+			importBackend = mgr.createBackend(args.get("backend"));
+			mgr.getBackend().loadFrom(importBackend);
 
 			sender.sendMessage(ChatColor.WHITE + "[PermissionsEx] Data from \"" + args.get("backend") + "\" loaded into currently active backend");
 		} catch (RuntimeException e) {
@@ -290,6 +291,14 @@ public class UtilityCommands extends PermissionsCommand {
 		} catch (PermissionBackendException e) {
 			sender.sendMessage(ChatColor.RED + "Backend " + args.get("backend") + " was unable to load due to user configuration error. See console for details.");
 			plugin.getLogger().log(Level.WARNING, "Import backend unable to load", e);
+		} finally {
+			if (importBackend != null) {
+				try {
+					importBackend.close();
+				} catch (PermissionBackendException e) {
+					plugin.getLogger().log(Level.WARNING, "Unable to close temporary import backend", e);
+				}
+			}
 		}
 	}
 
