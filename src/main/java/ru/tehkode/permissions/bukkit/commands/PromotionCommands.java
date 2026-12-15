@@ -31,6 +31,10 @@ import ru.tehkode.permissions.exceptions.RankingException;
 
 public class PromotionCommands extends PermissionsCommand {
 
+	static boolean shouldRejectMissingGroup(boolean missingOrVirtual) {
+		return missingOrVirtual;
+	}
+
 	static Integer parseRank(String value) {
 		if (value == null) return null;
 		try {
@@ -50,7 +54,7 @@ public class PromotionCommands extends PermissionsCommand {
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(groupName);
 
-		if (group == null) {
+		if (shouldRejectMissingGroup(group == null || group.isVirtual())) {
 			sender.sendMessage(ChatColor.RED + "Group \"" + groupName + "\" not found");
 			return;
 		}
