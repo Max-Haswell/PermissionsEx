@@ -638,6 +638,10 @@ public class UserCommands extends PermissionsCommand {
 		return isVirtual;
 	}
 
+	static boolean shouldAbortCleanup(boolean groupMissing) {
+		return groupMissing;
+	}
+
 	static long cleanupThresholdSeconds(String daysValue) {
 		long days = Long.parseLong(daysValue);
 		if (days < 0 || days > Long.MAX_VALUE / 86400L) {
@@ -666,6 +670,10 @@ public class UserCommands extends PermissionsCommand {
 		long threshold = DEFAULT_CLEANUP_THRESHOLD_SECONDS;
 
 		PermissionGroup group = plugin.getPermissionsManager().getGroup(args.get("group"));
+		if (shouldAbortCleanup(group == null || group.isVirtual())) {
+			sender.sendMessage(ChatColor.RED + "Group \"" + args.get("group") + "\" doesn't exist.");
+			return;
+		}
 
 		if (args.containsKey("threshold")) {
 			try {

@@ -15,6 +15,12 @@ public class UserCommandsTest {
 	}
 
 	@Test
+	public void cleanupAbortsWhenGroupDoesNotExist() {
+		assertTrue(UserCommands.shouldAbortCleanup(true));
+		assertFalse(UserCommands.shouldAbortCleanup(false));
+	}
+
+	@Test
 	public void cleanupThresholdUsesThirtyDayDefaultAndSafeLongArithmetic() {
 		assertEquals(30L * 86400L, UserCommands.DEFAULT_CLEANUP_THRESHOLD_SECONDS);
 		assertEquals(30L * 86400L, UserCommands.cleanupThresholdSeconds("30"));
