@@ -45,7 +45,7 @@ public class StringUtils {
 			buffer.append(str);
 		}
 
-		return buffer.substring(separator.length()).trim();
+		return buffer.substring(separator.length());
 	}
 
 	/**
