@@ -719,8 +719,19 @@ public abstract class PermissionEntity {
 		}
 	}
 
-	private String timedPermissionKey(String world, String permission) {
-		return world.length() + ":" + world + permission;
+	static String timedPermissionKey(String world, String permission) {
+		return world.length() + ":" + world + permission.toLowerCase(Locale.ROOT);
+	}
+
+	static boolean removeTimedPermissionName(List<String> permissions, String permission) {
+		boolean removed = false;
+		for (Iterator<String> iterator = permissions.iterator(); iterator.hasNext();) {
+			if (iterator.next().equalsIgnoreCase(permission)) {
+				iterator.remove();
+				removed = true;
+			}
+		}
+		return removed;
 	}
 
 	/**
@@ -762,7 +773,7 @@ public abstract class PermissionEntity {
 				permissions = new LinkedList<>();
 				timedPermissions.put(finalWorld, permissions);
 			}
-			while (permissions.remove(permission)) { /* replace any previous instance */ }
+			removeTimedPermissionName(permissions, permission);
 			permissions.add(permission);
 
 			if (lifeTime > 0) {
@@ -776,7 +787,7 @@ public abstract class PermissionEntity {
 								timedPermissionsTime.remove(key);
 								List<String> current = timedPermissions.get(finalWorld);
 								if (current != null) {
-									while (current.remove(permission)) removed = true;
+									removed |= removeTimedPermissionName(current, permission);
 									if (current.isEmpty()) timedPermissions.remove(finalWorld);
 								}
 							}
@@ -813,7 +824,7 @@ public abstract class PermissionEntity {
 			removed = timedPermissionsTime.remove(key) != null || task != null;
 			List<String> permissions = timedPermissions.get(normalizedWorld);
 			if (permissions != null) {
-				while (permissions.remove(permission)) removed = true;
+				removed |= removeTimedPermissionName(permissions, permission);
 				if (permissions.isEmpty()) timedPermissions.remove(normalizedWorld);
 			}
 		}

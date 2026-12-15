@@ -2,6 +2,10 @@ package ru.tehkode.permissions;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -21,6 +25,18 @@ public class PermissionEntityTest {
 		assertEquals(0, PermissionEntity.remainingTimedPermissionLifetime(99L, 100));
 		assertEquals(0, PermissionEntity.remainingTimedPermissionLifetime(100L, 100));
 		assertEquals(5, PermissionEntity.remainingTimedPermissionLifetime(105L, 100));
+	}
+
+	@Test
+	public void timedPermissionIdentityAndRemovalIgnorePermissionCase() {
+		assertEquals(PermissionEntity.timedPermissionKey("world", "Example.Permission"),
+				PermissionEntity.timedPermissionKey("world", "example.permission"));
+
+		java.util.List<String> permissions = new ArrayList<>(Arrays.asList(
+				"Example.Permission", "example.permission", "other.permission"));
+		assertTrue(PermissionEntity.removeTimedPermissionName(permissions, "EXAMPLE.PERMISSION"));
+		assertEquals(Collections.singletonList("other.permission"), permissions);
+		assertFalse(PermissionEntity.removeTimedPermissionName(permissions, "missing.permission"));
 	}
 
 	@Test
