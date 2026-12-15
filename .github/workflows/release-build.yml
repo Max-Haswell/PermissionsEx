@@ -161,8 +161,6 @@ jobs:
                   groups.append("Добавлено руководство с пояснениями настроек config.yml, различиями между файлами Bukkit и PermissionsEx и примером подключения к MySQL.")
               elif "README.md" in paths:
                   groups.append("Обновлена документация PermissionsEx.")
-              if any(path.startswith(".github/workflows/") for path in paths):
-                  groups.append("Уточнено автоматическое описание изменений релиза: отдельные правки выводятся самостоятельными русскоязычными строками.")
               if any(path.endswith("GitHubReleaseChecker.java") for path in paths):
                   groups.append("Добавлена проверка новых релизов GitHub и уведомление администраторов на выбранном языке сервера.")
               if any("PermissionsExConfig.java" in path or path.endswith("PermissionsEx.java") for path in paths):

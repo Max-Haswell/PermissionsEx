@@ -894,6 +894,11 @@ public abstract class PermissionEntity {
 		return belongsToSubject || isDirectParent;
 	}
 
+	static boolean isContextScopeApplicableInWorld(PermissionContext scope, String world) {
+		String scopedWorld = scope.getWorld();
+		return scopedWorld == null || scopedWorld.equals(world);
+	}
+
 	private static final class PermissionMatch {
 		private final String expression;
 		private final PermissionSubjectRef source;
@@ -914,9 +919,7 @@ public abstract class PermissionEntity {
 				PermissionContext localContext = context.without("world");
 				if (localWorld != null) localContext = localContext.with("world", localWorld);
 				for (Map.Entry<PermissionContext, List<String>> entry : stored.entrySet()) {
-					String scopedWorld = entry.getKey().getWorld();
-					if ((scopedWorld == null && localWorld != null)
-							|| (scopedWorld != null && !scopedWorld.equals(localWorld))) continue;
+					if (!isContextScopeApplicableInWorld(entry.getKey(), localWorld)) continue;
 					if (localContext.matches(entry.getKey())) matching.add(entry);
 				}
 				Collections.sort(matching, new Comparator<Map.Entry<PermissionContext, List<String>>>() {

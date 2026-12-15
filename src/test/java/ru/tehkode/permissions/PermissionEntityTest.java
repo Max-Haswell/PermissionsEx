@@ -1,6 +1,7 @@
 package ru.tehkode.permissions;
 
 import org.junit.Test;
+import ru.tehkode.permissions.api.PermissionContext;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,6 +47,15 @@ public class PermissionEntityTest {
 		assertTrue(PermissionEntity.removeTimedPermissionName(permissions, "EXAMPLE.PERMISSION"));
 		assertEquals(Collections.singletonList("other.permission"), permissions);
 		assertFalse(PermissionEntity.removeTimedPermissionName(permissions, "missing.permission"));
+	}
+
+	@Test
+	public void globalContextPermissionsApplyInAnyWorldButWorldScopesStaySpecific() {
+		assertTrue(PermissionEntity.isContextScopeApplicableInWorld(PermissionContext.empty(), "world"));
+		assertTrue(PermissionEntity.isContextScopeApplicableInWorld(PermissionContext.empty(), null));
+		assertTrue(PermissionEntity.isContextScopeApplicableInWorld(PermissionContext.world("world_nether"), "world_nether"));
+		assertFalse(PermissionEntity.isContextScopeApplicableInWorld(PermissionContext.world("world_nether"), "world"));
+		assertFalse(PermissionEntity.isContextScopeApplicableInWorld(PermissionContext.world("world_nether"), null));
 	}
 
 	@Test
