@@ -295,8 +295,9 @@ public class UserCommands extends PermissionsCommand {
 			return;
 		}
 
-		if (user.isVirtual()) {
+		if (shouldAbortVirtualUserDeletion(user.isVirtual())) {
 			sender.sendMessage(ChatColor.RED + "User \"" + describeUser(user) + "\" is virtual.");
+			return;
 		}
 
 		user.remove();
@@ -632,6 +633,10 @@ public class UserCommands extends PermissionsCommand {
 	}
 
 	static final long DEFAULT_CLEANUP_THRESHOLD_SECONDS = 30L * 86400L;
+
+	static boolean shouldAbortVirtualUserDeletion(boolean isVirtual) {
+		return isVirtual;
+	}
 
 	static long cleanupThresholdSeconds(String daysValue) {
 		long days = Long.parseLong(daysValue);

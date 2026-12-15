@@ -3,9 +3,17 @@ package ru.tehkode.permissions.bukkit.commands;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class UserCommandsTest {
+	@Test
+	public void virtualUserDeletionIsAbortCondition() {
+		assertTrue(UserCommands.shouldAbortVirtualUserDeletion(true));
+		assertFalse(UserCommands.shouldAbortVirtualUserDeletion(false));
+	}
+
 	@Test
 	public void cleanupThresholdUsesThirtyDayDefaultAndSafeLongArithmetic() {
 		assertEquals(30L * 86400L, UserCommands.DEFAULT_CLEANUP_THRESHOLD_SECONDS);
