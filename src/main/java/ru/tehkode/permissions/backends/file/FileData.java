@@ -121,8 +121,11 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 
 	@Override
 	public void setPermissions(List<String> permissions, String worldName) {
-		this.node.set(formatPath(worldName, "permissions"), permissions == null ? null : new ArrayList<>(permissions));
-		save();
+		List<String> safePermissions = permissions == null ? null : new ArrayList<>(permissions);
+		this.node.set(formatPath(worldName, "permissions"), safePermissions);
+		if (!isVirtual() || (safePermissions != null && !safePermissions.isEmpty())) {
+			save();
+		}
 	}
 
 	@Override
@@ -193,8 +196,11 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 
 	@Override
 	public void setOption(String option, String value, String worldName) {
-		this.node.set(formatPath(worldName, "options", option), value == null || value.isEmpty() ? null : value);
-		save();
+		String storedValue = value == null || value.isEmpty() ? null : value;
+		this.node.set(formatPath(worldName, "options", option), storedValue);
+		if (!isVirtual() || storedValue != null) {
+			save();
+		}
 	}
 
 	@Override
@@ -286,8 +292,11 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 
 	@Override
 	public void setParents(List<String> parents, String worldName) {
-		this.node.set(formatPath(worldName, parentPath), parents == null ? null : new ArrayList<>(parents));
-		save();
+		List<String> safeParents = parents == null ? null : new ArrayList<>(parents);
+		this.node.set(formatPath(worldName, parentPath), safeParents);
+		if (!isVirtual() || (safeParents != null && !safeParents.isEmpty())) {
+			save();
+		}
 	}
 
 	@Override

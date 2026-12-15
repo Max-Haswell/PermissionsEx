@@ -3,11 +3,16 @@ package ru.tehkode.permissions.bukkit.regexperms;
 import org.bukkit.permissions.Permissible;
 import org.junit.Test;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 public class PEXPermissionSubscriptionMapTest {
 	@Test
@@ -24,6 +29,23 @@ public class PEXPermissionSubscriptionMapTest {
 
 		assertSame(wrappedSubscriptions, restored.get("wrapped.permission"));
 		assertSame(untouchedSubscriptions, restored.get("untouched.permission"));
+	}
+
+	@Test
+	public void explicitDenialsRemainPermissionSubscriptions() {
+		Permissible denied = (Permissible) Proxy.newProxyInstance(
+				Permissible.class.getClassLoader(), new Class<?>[] { Permissible.class }, new InvocationHandler() {
+					@Override
+					public Object invoke(Object proxy, Method method, Object[] args) {
+						if ("isPermissionSet".equals(method.getName())) return Boolean.TRUE;
+						if ("hasPermission".equals(method.getName())) return Boolean.FALSE;
+					if (method.getReturnType() == Boolean.TYPE) return Boolean.FALSE;
+					return null;
+					}
+				});
+
+		assertFalse(denied.hasPermission("example.permission"));
+		assertTrue(PEXPermissionSubscriptionMap.isPermissionSubscribed(denied, "example.permission"));
 	}
 
 	@Test

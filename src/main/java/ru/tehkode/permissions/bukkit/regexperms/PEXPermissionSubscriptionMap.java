@@ -69,6 +69,10 @@ public class PEXPermissionSubscriptionMap extends HashMap<String, Map<Permissibl
 		}
 	}
 
+	static boolean isPermissionSubscribed(Permissible permissible, String permission) {
+		return permissible.isPermissionSet(permission);
+	}
+
 	static Map<String, Map<Permissible, Boolean>> copyUnwrappedMap(
 			Map<String, Map<Permissible, Boolean>> subscriptions) {
 		Map<String, Map<Permissible, Boolean>> unwrapped = new HashMap<>(subscriptions.size());
@@ -172,7 +176,7 @@ public class PEXPermissionSubscriptionMap extends HashMap<String, Map<Permissibl
 			Collection<? extends Player> players = plugin.getServer().getOnlinePlayers();
 			Set<Permissible> pexMatches = new HashSet<Permissible>(players.size());
 			for (Player player : players) {
-				if (player.hasPermission(permission)) {
+				if (isPermissionSubscribed(player, permission)) {
 					pexMatches.add(player);
 				}
 			}

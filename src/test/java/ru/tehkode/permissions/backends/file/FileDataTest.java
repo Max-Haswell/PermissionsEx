@@ -28,6 +28,30 @@ public class FileDataTest {
 	}
 
 	@Test
+	public void clearingEmptyVirtualEntityDataDoesNotPersistAnEmptyRecord() throws Exception {
+		File file = File.createTempFile("permissionsex-filedata", ".yml");
+		FileConfig config = new FileConfig(file, new Object());
+		try {
+			FileData data = new FileData("users", "new-user", config, "group");
+			data.setPermissions(Collections.<String>emptyList(), null);
+			data.setOption("prefix", null, null);
+			data.setParents(Collections.<String>emptyList(), null);
+
+			assertTrue(data.isVirtual());
+			assertNull(config.getConfigurationSection("users/new-user"));
+
+			data.setPermissions(Collections.singletonList("example.permission"), null);
+			assertFalse(data.isVirtual());
+			assertEquals(Collections.singletonList("example.permission"),
+					config.getStringList("users/new-user/permissions"));
+		} finally {
+			file.delete();
+			new File(file.getPath() + ".tmp").delete();
+			new File(file.getPath() + ".old").delete();
+		}
+	}
+
+	@Test
 	public void removedEntityCanBeReusedWithoutRestoringOldData() throws Exception {
 		File file = File.createTempFile("permissionsex-filedata", ".yml");
 		FileConfig config = new FileConfig(file, new Object());
