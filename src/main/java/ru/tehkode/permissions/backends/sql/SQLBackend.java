@@ -111,6 +111,7 @@ public class SQLBackend extends PermissionBackend {
 			try {
 				this.queryCache = new SQLQueryCache(queryLocation, DEFAULT_QUERY_CACHE);
 			} catch (IOException e) {
+				closeDataSourceAfterInitializationFailure(e);
 				throw new PermissionBackendException("Unable to access database-specific queries", e);
 			}
 		} else {
@@ -122,6 +123,7 @@ public class SQLBackend extends PermissionBackend {
 			if (e.getCause() != null && e.getCause() instanceof Exception) {
 				e = (Exception) e.getCause();
 			}
+			closeDataSourceAfterInitializationFailure(e);
 			throw new PermissionBackendException("Unable to connect to SQL database", e);
 		}
 
@@ -227,17 +229,28 @@ public class SQLBackend extends PermissionBackend {
 				}
 			}
 		});
-		this.setupAliases();
-		this.deployTables();
-		performSchemaUpdate();
+		try {
+			this.setupAliases();
+			this.deployTables();
+			performSchemaUpdate();
 
-		try (SQLConnection conn = getSQL()) {
-			conn.prep("ALTER TABLE `{permissions}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
-			conn.prep("ALTER TABLE `{permissions_entity}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
-			conn.prep("ALTER TABLE `{permissions_inheritance}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
-			conn.prep("ALTER TABLE `{permissions_context}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
-		} catch (SQLException | IOException e) {
-			// Ignore, this MySQL version just doesn't support it.
+			try (SQLConnection conn = getSQL()) {
+				conn.prep("ALTER TABLE `{permissions}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
+				conn.prep("ALTER TABLE `{permissions_entity}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
+				conn.prep("ALTER TABLE `{permissions_inheritance}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
+				conn.prep("ALTER TABLE `{permissions_context}` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").execute();
+			} catch (SQLException | IOException e) {
+				// Ignore, this MySQL version just doesn't support it.
+			}
+		} catch (PermissionBackendException failure) {
+			closeDataSourceAfterInitializationFailure(failure);
+			throw failure;
+		} catch (RuntimeException failure) {
+			closeDataSourceAfterInitializationFailure(failure);
+			throw failure;
+		} catch (Error failure) {
+			closeDataSourceAfterInitializationFailure(failure);
+			throw failure;
 		}
 	}
 
@@ -277,6 +290,18 @@ public class SQLBackend extends PermissionBackend {
 			return "org.postgresql.Driver";
 		}
 		return null;
+	}
+
+	private void closeDataSourceAfterInitializationFailure(Throwable failure) {
+		BasicDataSource dataSource = ds;
+		ds = null;
+		if (dataSource != null) {
+			try {
+				dataSource.close();
+			} catch (SQLException closeFailure) {
+				failure.addSuppressed(closeFailure);
+			}
+		}
 	}
 
 	public SQLConnection getSQL() throws SQLException {
