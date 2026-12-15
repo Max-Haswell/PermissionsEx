@@ -147,7 +147,11 @@ public class ErrorReport {
 	}
 
 	static String redactConfigurationPasswords(String configuration) {
-		return configuration.replaceAll("(?im)^([\\t ]*[\\\"']?password[\\\"']?[\\t ]*:[\\t ]*).*$", "$1XXXXXXXXXX");
+		String blockScalarsRedacted = configuration.replaceAll(
+				"(?im)^([\\t ]*)([\\\"']?password[\\\"']?[\\t ]*:[\\t ]*)[|>][+-]?[\\t ]*(?:#.*)?(?:\\r?\\n(?:\\1[\\t ]+[^\\r\\n]*|[\\t ]*\\r?$))*",
+				"$1$2XXXXXXXXXX");
+		return blockScalarsRedacted.replaceAll(
+				"(?im)^([\\t ]*[\\\"']?password[\\\"']?[\\t ]*:[\\t ]*).*$", "$1XXXXXXXXXX");
 	}
 
 	public static String gistText(String text) {

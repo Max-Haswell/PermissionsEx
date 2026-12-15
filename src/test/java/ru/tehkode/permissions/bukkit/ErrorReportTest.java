@@ -37,6 +37,17 @@ public class ErrorReportTest {
 	}
 
 	@Test
+	public void configurationPasswordRedactionRemovesMultilineYamlScalars() {
+		String configuration = "permissions:\n  sql:\n    password: |\n      first-secret-line\n      second-secret-line\n    username: readonly";
+
+		String redacted = ErrorReport.redactConfigurationPasswords(configuration);
+
+		assertTrue(!redacted.contains("first-secret-line"));
+		assertTrue(!redacted.contains("second-secret-line"));
+		assertTrue(redacted.contains("username: readonly"));
+	}
+
+	@Test
 	public void gistRequestUsesBooleanPrivacyFlagAndIncludesReportContent() {
 		Map<String, Object> request = ErrorReport.createGistRequest("diagnostic details");
 		assertEquals(Boolean.FALSE, request.get("public"));
