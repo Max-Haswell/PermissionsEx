@@ -36,6 +36,7 @@ public class FileDataTest {
 			data.setPermissions(Collections.<String>emptyList(), null);
 			data.setOption("prefix", null, null);
 			data.setParents(Collections.<String>emptyList(), null);
+			data.setParents(Arrays.asList(null, ""), null);
 
 			assertTrue(data.isVirtual());
 			assertNull(config.getConfigurationSection("users/new-user"));

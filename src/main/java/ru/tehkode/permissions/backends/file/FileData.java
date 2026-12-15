@@ -294,9 +294,17 @@ public class FileData implements PermissionsUserData, PermissionsGroupData, Cont
 	public void setParents(List<String> parents, String worldName) {
 		List<String> safeParents = parents == null ? null : new ArrayList<>(parents);
 		this.node.set(formatPath(worldName, parentPath), safeParents);
-		if (!isVirtual() || (safeParents != null && !safeParents.isEmpty())) {
+		if (!isVirtual() || hasParentsToPersist(safeParents)) {
 			save();
 		}
+	}
+
+	static boolean hasParentsToPersist(List<String> parents) {
+		if (parents == null) return false;
+		for (String parent : parents) {
+			if (parent != null && !parent.isEmpty()) return true;
+		}
+		return false;
 	}
 
 	@Override
