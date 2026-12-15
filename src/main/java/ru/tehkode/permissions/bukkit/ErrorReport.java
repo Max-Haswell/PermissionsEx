@@ -6,6 +6,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
+import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -21,10 +24,46 @@ import ru.tehkode.utils.StringUtils;
  * and generates a short URL to create a GitHub issue.
  */
 public class ErrorReport {
-	private static final ExecutorService ASYNC_EXEC = Executors.newSingleThreadExecutor();
+	private static final Object ASYNC_EXEC_LOCK = new Object();
+	private static volatile ExecutorService asyncExec = createAsyncExecutor();
 	private static final String UTF8_ENCODING = "utf-8";
 	private static final int NETWORK_TIMEOUT_MILLIS = 5000;
 	private static final URL GIST_POST_URL;
+
+	private static ExecutorService createAsyncExecutor() {
+		return Executors.newSingleThreadExecutor(new ThreadFactory() {
+			@Override
+			public Thread newThread(Runnable runnable) {
+				Thread thread = new Thread(runnable, "PermissionsEx-error-report");
+				thread.setDaemon(true);
+				return thread;
+			}
+		});
+	}
+
+	private static ExecutorService getAsyncExecutor() {
+		synchronized (ASYNC_EXEC_LOCK) {
+			if (asyncExec == null || asyncExec.isShutdown()) {
+				asyncExec = createAsyncExecutor();
+			}
+			return asyncExec;
+		}
+	}
+
+	static boolean submitAsync(Runnable task) {
+		for (int attempt = 0; attempt < 2; attempt++) {
+			ExecutorService executor = getAsyncExecutor();
+			try {
+				executor.execute(task);
+				return true;
+			} catch (RejectedExecutionException rejected) {
+				synchronized (ASYNC_EXEC_LOCK) {
+					if (asyncExec == executor) asyncExec = null;
+				}
+			}
+		}
+		return false;
+	}
 
 	static {
 		try {
@@ -195,30 +234,34 @@ public class ErrorReport {
 	}
 
 	public static void handleError(final String cause, final Throwable error, final CommandSender target) {
-		if (!ASYNC_EXEC.isShutdown()) {
-			ASYNC_EXEC.submit(new Runnable() {
-				@Override
-				public void run() {
-					String msg = withException(cause, error).buildUserErrorMessage();
-					if (target != null) {
-						target.sendMessage(msg);
-					} else {
-						PermissionsEx.getPlugin().getLogger().severe(msg);
-					}
+		boolean submitted = submitAsync(new Runnable() {
+			@Override
+			public void run() {
+				String msg = withException(cause, error).buildUserErrorMessage();
+				if (target != null) {
+					target.sendMessage(msg);
+				} else {
+					PermissionsEx plugin = (PermissionsEx) PermissionsEx.getPlugin();
+					if (plugin != null) plugin.getLogger().severe(msg);
 				}
-			});
-		} else {
-			String msg = withException(cause, error).buildUserErrorMessage();
-			if (target != null) {
-				target.sendMessage(msg);
-			} else {
-				PermissionsEx.getPlugin().getLogger().severe(msg);
 			}
+		});
+		if (!submitted) {
+			PermissionsEx plugin = (PermissionsEx) PermissionsEx.getPlugin();
+			if (plugin != null) {
+				plugin.getLogger().log(Level.SEVERE, "Unable to queue an error report" + (cause == null ? "" : ": " + cause), error);
+			}
+			if (target != null) target.sendMessage("An error occurred; see the server log for details.");
 		}
 	}
 
 	public static void shutdown() {
-		ASYNC_EXEC.shutdown();
+		ExecutorService executor;
+		synchronized (ASYNC_EXEC_LOCK) {
+			executor = asyncExec;
+			asyncExec = null;
+		}
+		if (executor != null) executor.shutdown();
 	}
 
 	// Factory methods

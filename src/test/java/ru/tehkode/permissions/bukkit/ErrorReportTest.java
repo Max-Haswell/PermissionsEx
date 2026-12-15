@@ -4,11 +4,27 @@ import org.junit.Test;
 import org.json.simple.JSONValue;
 
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class ErrorReportTest {
+	@Test
+	public void errorExecutorCanRestartAfterPluginShutdown() throws InterruptedException {
+		ErrorReport.shutdown();
+		final CountDownLatch completed = new CountDownLatch(1);
+		try {
+			assertTrue(ErrorReport.submitAsync(new Runnable() {
+				@Override public void run() { completed.countDown(); }
+			}));
+			assertTrue("error task should run after executor restart", completed.await(5, TimeUnit.SECONDS));
+		} finally {
+			ErrorReport.shutdown();
+		}
+	}
+
 	@Test
 	public void gistRequestUsesBooleanPrivacyFlagAndIncludesReportContent() {
 		Map<String, Object> request = ErrorReport.createGistRequest("diagnostic details");
