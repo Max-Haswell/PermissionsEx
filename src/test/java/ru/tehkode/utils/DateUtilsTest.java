@@ -58,6 +58,13 @@ public class DateUtilsTest {
     }
 
     @Test
+    public void testPositiveSubsecondDurationCannotBecomePermanentZero() {
+        Assert.assertEquals(1, DateUtils.parseInterval("0.1s"));
+        Assert.assertEquals(0, DateUtils.parseInterval("0s"));
+        Assert.assertEquals(0, DateUtils.parseInterval("0"));
+    }
+
+    @Test
     public void testParseIntervalRoundsBeforeCheckingMaximumValue() {
         Assert.assertEquals(Integer.MAX_VALUE, DateUtils.parseInterval("2147483647s 0.4s"));
     }

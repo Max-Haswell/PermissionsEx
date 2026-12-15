@@ -41,6 +41,10 @@ public class DateUtils {
 			throw new NumberFormatException("Invalid interval: " + arg);
 		}
 		BigDecimal roundedInterval = interval.setScale(0, RoundingMode.HALF_UP);
+		// A positive duration that rounds to zero would be interpreted by callers as permanent.
+		if (interval.signum() > 0 && roundedInterval.signum() == 0) {
+			roundedInterval = BigDecimal.ONE;
+		}
 		if (roundedInterval.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
 			throw new NumberFormatException("Interval is too large: " + arg);
 		}
