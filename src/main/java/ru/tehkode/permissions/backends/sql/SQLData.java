@@ -461,7 +461,7 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 	@Override
 	public void setParents(List<String> parents, String worldName) {
 		parents = emptyIfNull(parents);
-		if (this.isVirtual()) {
+		if (shouldPersistVirtualEntity(hasParentsToPersist(parents), this.isVirtual())) {
 			this.save();
 		}
 		try (SQLConnection conn = backend.getSQL()) {
@@ -497,6 +497,14 @@ public class SQLData implements PermissionsUserData, PermissionsGroupData, Conte
 
 	static <T> List<T> emptyIfNull(List<T> values) {
 		return values == null ? Collections.<T>emptyList() : values;
+	}
+
+	static boolean hasParentsToPersist(List<String> parents) {
+		if (parents == null) return false;
+		for (String parent : parents) {
+			if (parent != null && !parent.isEmpty()) return true;
+		}
+		return false;
 	}
 
 	private void rollbackTransaction(SQLConnection conn, Throwable failure) {

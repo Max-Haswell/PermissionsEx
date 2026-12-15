@@ -38,6 +38,14 @@ public class SQLBackendTest {
 	}
 
 	@Test
+	public void emptyOrInvalidParentListDoesNotRequirePersistingVirtualEntity() {
+		assertFalse(SQLData.hasParentsToPersist(null));
+		assertFalse(SQLData.hasParentsToPersist(Collections.<String>emptyList()));
+		assertFalse(SQLData.hasParentsToPersist(Arrays.asList(null, "")));
+		assertTrue(SQLData.hasParentsToPersist(Arrays.asList(null, "parent")));
+	}
+
+	@Test
 	public void sqliteEntityLookupsRemainCaseInsensitive() throws Exception {
 		Properties defaults = new Properties();
 		Properties sqlite = new Properties();
