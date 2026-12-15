@@ -162,7 +162,7 @@ jobs:
               elif "README.md" in paths:
                   groups.append("Обновлена документация PermissionsEx.")
               if any(path.startswith(".github/workflows/") for path in paths):
-                  groups.append("Обновлён формат релизов: заголовок оформляется как `PermissionsEx - vX.Y.Z`, а изменения перечисляются отдельными русскоязычными строками.")
+                  groups.append("Уточнено автоматическое описание изменений релиза: отдельные правки выводятся самостоятельными русскоязычными строками.")
               if any(path.endswith("GitHubReleaseChecker.java") for path in paths):
                   groups.append("Добавлена проверка новых релизов GitHub и уведомление администраторов на выбранном языке сервера.")
               if any("PermissionsExConfig.java" in path or path.endswith("PermissionsEx.java") for path in paths):
@@ -184,6 +184,8 @@ jobs:
                   groups.append("Исправлена обработка прав и операций с субъектами PermissionsEx.")
               if any(path.endswith("PermissiblePEX.java") for path in paths):
                   groups.append("Исправлено устаревание кэша проверок прав при одновременном пересчёте разрешений.")
+              if any(path.endswith("SuperpermsListener.java") for path in paths):
+                  groups.append("Исправлена передача прав с префиксом `#` и запретов `-#` в совместимый Superperms-интерфейс.")
               if any(path.endswith("PermissionManager.java") for path in paths):
                   groups.append("При смене backend корректно закрывается предыдущее хранилище.")
               if any(path.endswith("MultiBackendTest.java") for path in paths):

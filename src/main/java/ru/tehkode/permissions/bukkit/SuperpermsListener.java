@@ -16,6 +16,7 @@ import ru.tehkode.permissions.PermissionUser;
 import ru.tehkode.permissions.events.PermissionEntityEvent;
 import ru.tehkode.permissions.events.PermissionSystemEvent;
 
+import java.util.AbstractMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,16 +87,25 @@ public class SuperpermsListener implements Listener {
 
 	}
 
+	static Map.Entry<String, Boolean> toSuperpermsPermission(String expression) {
+		if (expression == null || expression.isEmpty()) return null;
+		boolean value = true;
+		if (expression.startsWith("-")) {
+			value = false;
+			expression = expression.substring(1);
+		}
+		if (expression.startsWith("#")) {
+			expression = expression.substring(1);
+		}
+		return expression.isEmpty() ? null : new AbstractMap.SimpleImmutableEntry<>(expression, value);
+	}
+
 	private void updatePlayerPermission(Permission permission, PermissionUser user, String worldName) {
 		permission.getChildren().clear();
-		for (String perm : user.getPermissions(worldName)) {
-			boolean value = true;
-			if (perm.startsWith("-")) {
-				value = false;
-				perm = perm.substring(1);
-			}
-			if (!permission.getChildren().containsKey(perm)) {
-				permission.getChildren().put(perm, value);
+		for (String expression : user.getPermissions(worldName)) {
+			Map.Entry<String, Boolean> node = toSuperpermsPermission(expression);
+			if (node != null && !permission.getChildren().containsKey(node.getKey())) {
+				permission.getChildren().put(node.getKey(), node.getValue());
 			}
 		}
 	}
